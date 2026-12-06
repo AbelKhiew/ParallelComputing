@@ -18,5 +18,8 @@
     <ClCompile Include="SeuquantialComputing.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="MPIComputing.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
