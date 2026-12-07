@@ -15,13 +15,8 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <None Include="SeuquantialComputing.md" />
+    <None Include="SeuquantialComputing.cpp" />
     <ClCompile Include="MPIComputing.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-  </ItemGroup>
-  <ItemGroup>
-    <ClCompile Include="..\Assignment\OpenMP.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
