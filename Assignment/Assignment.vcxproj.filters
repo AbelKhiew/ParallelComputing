@@ -15,9 +15,6 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="OpenMP.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\Practical\Assignment\Assignment\Assgn1.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
