@@ -98,7 +98,7 @@ bool conjugateGradient(const Matrix& A, const Vector& b, Vector& x,
 }
 
 int main() {
-    constexpr std::size_t n = 512;  // Try 1024 or 2048.
+    constexpr std::size_t n = 1024;  // Try 1024 or 2048.
     constexpr double tolerance = 1e-10;
     constexpr int maxIterations = 100;
     static_assert(n > 0, "The problem size must be greater than zero.");
