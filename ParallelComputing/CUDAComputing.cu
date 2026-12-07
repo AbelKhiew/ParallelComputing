@@ -220,6 +220,9 @@ int main() {
     std::cout << "Blocks (mat-vec) = " << n << '\n';
     std::cout << "Tolerance = " << tolerance << '\n';
 
+    std::cout << "Timing scope = CG solve and host/device transfers (single measurement)\n";
+    std::cout << "Speedup vs. sequential = N/A without a matching baseline time.\n";
+    std::cout << "Parallel efficiency = N/A (single GPU)\n";
     std::cout << "Matrix size = " << n << " x " << n << '\n';
     std::cout << "Iterations = " << iterations << '\n';
     std::cout << "Converged = " << (converged ? "Yes" : "No") << '\n';

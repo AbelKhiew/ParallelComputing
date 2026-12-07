@@ -150,6 +150,10 @@ int main(int argc, char** argv) {
     MPI_Reduce(&localMaxError, &maxError, 1, MPI_DOUBLE, MPI_MAX, 0, MPI_COMM_WORLD);
 
     if (rank == 0) {
+        std::cout << "Technology = MPI\n";
+        std::cout << "MPI ranks = " << ranks << '\n';
+        std::cout << "Timing scope = CG solve only (slowest rank, single measurement)\n";
+        std::cout << "Speedup and efficiency vs. sequential = N/A without a matching baseline time.\n";
         std::cout << "Matrix size = " << n << " x " << n << '\n';
         std::cout << "Iterations = " << iterations << '\n';
         std::cout << "Converged = " << (converged ? "Yes" : "No") << '\n';

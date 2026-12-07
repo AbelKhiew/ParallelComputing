@@ -128,6 +128,9 @@ int main() {
         maxError = std::max(maxError, std::abs(x[i] - expected[i]));
     }
 
+    std::cout << "Technology = Sequential\n";
+    std::cout << "Timing scope = CG solve only (single measurement)\n";
+    std::cout << "Comparison baseline = Sequential time for this matrix size\n";
     std::cout << "Matrix size = " << n << " x " << n << '\n';
     std::cout << "Iterations = " << iterations << '\n';
     std::cout << "Converged = " << (converged ? "Yes" : "No") << '\n';

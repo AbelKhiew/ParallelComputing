@@ -585,6 +585,8 @@ int benchmarkOpenMP(int n, int maxThreads, int repeats, double sequentialMillise
 
         else
         {
+            cout << "Displayed speedup and efficiency use the one-thread OpenMP baseline.\n";
+            cout << "Speedup and efficiency vs. sequential = N/A without a matching baseline time.\n";
             cout << "Group sequential baseline: not supplied.\n";
         }
 
