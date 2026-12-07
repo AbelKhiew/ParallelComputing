@@ -143,7 +143,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="MPIComputing.cpp" />
-    <ClCompile Include="SeuquantialComputing.cpp" />
+    <None Include="SeuquantialComputing.md" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
