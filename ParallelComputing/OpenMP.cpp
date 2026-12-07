@@ -759,73 +759,22 @@ static bool readNumber(const string& prompt, T& value, T minimum, T maximum)
 
 int main()
 {
+    int n = 512;
+    int threads = 4;
+    int maxThreads = 8;
+    int repeats = 7;
+    double sequentialMilliseconds = 0.0;
+
     int status = 0;
 
-    while (true)
-    {
-        cout << '\n';
-        printLine('=');
-        cout << "OPTIMIZED HYBRID OPENMP CGM\n";
-        printLine('=');
-        cout << "1. Run CGM\n"
-            << "2. Correctness Testing\n"
-            << "3. Performance Benchmark\n"
-            << "0. Exit\n";
-        printLine();
-        int choice;
+    // Program Output
+    status |= AssgnOpenMP(n, threads);
 
-        if (!readNumber("Enter choice: ", choice, 0, 3))
-        {
-            break;
-        }
+    // Correctness Testing
+    status |= testOpenMP();
 
-        if (choice == 0)
-        {
-            break;
-        }
+    // Performance Benchmark
+    status |= benchmarkOpenMP(n, maxThreads, repeats, sequentialMilliseconds);
 
-        if (choice == 2)
-        {
-            status |= testOpenMP();
-            continue;
-        }
-
-        int n, threads;
-
-        if (!readNumber("Enter matrix size N (1-8192): ", n, 1, 8192))
-        {
-            break;
-        }
-
-        cout << "Available logical processors (OpenMP): " << omp_get_num_procs() << '\n';
-
-        if (choice == 1)
-        {
-            if (!readNumber("Enter threads (1-256): ", threads, 1, 256))
-            {
-                break;
-            }
-
-            status |= AssgnOpenMP(n, threads);
-        }
-
-        else
-        {
-            int repeats;
-            double sequentialMilliseconds;
-
-            if (!readNumber("Enter maximum threads (1-256): ", threads, 1, 256)
-                || !readNumber("Enter benchmark repeats (1-100): ", repeats, 1, 100)
-                || !readNumber("Enter matching sequential median (ms, 0 if unavailable): ",
-                    sequentialMilliseconds, 0.0, numeric_limits<double>::max()))
-            {
-                break;
-            }
-
-            status |= benchmarkOpenMP(n, threads, repeats, sequentialMilliseconds);
-        }
-    }
-
-    cout << "Program ended.\n";
     return status;
 }
