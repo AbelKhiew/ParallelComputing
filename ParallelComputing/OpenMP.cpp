@@ -353,7 +353,8 @@ static Measurement measure(const Problem& problem, int threads)
 
     Check check = verify(problem, x);
     check.passed = check.passed && result.converged && !result.breakdown
-        && check.maxError <= 1e-5 && result.threads == threads;
+        && check.maxError <= tolerance && result.threads == threads
+        && isfinite(milliseconds) && milliseconds >= 0.0;
     vector<double> firstValues(x.begin(), x.begin() + min(problem.n, 5));
     return { result, check, milliseconds, firstValues };
 }
@@ -781,12 +782,30 @@ static int runDatasetBenchmark(int first, int last, int threads)
 
 int main(int argc, char** argv)
 {
+    if (argc == 2 && string_view(argv[1]) == "--test")
+    {
+        return testOpenMP();
+    }
+
     if (argc == 2 && string_view(argv[1]) == "--demo")
     {
         int status = AssgnOpenMP(512, 4);
         status |= testOpenMP();
         status |= benchmarkOpenMP(512, 8, 7, 0.0);
         return status;
+    }
+
+    // Also accept the positional thread count used by the earlier suite commands.
+    char threadsOption[] = "--threads";
+    vector<char*> arguments;
+    if ((argc == 3 && string_view(argv[1]) == "--suite" && string_view(argv[2]) != "--threads")
+        || (argc == 4 && string_view(argv[1]) == "--dataset" && string_view(argv[3]) != "--threads"))
+    {
+        arguments.assign(argv, argv + argc - 1);
+        arguments.push_back(threadsOption);
+        arguments.push_back(argv[argc - 1]);
+        argv = arguments.data();
+        argc = static_cast<int>(arguments.size());
     }
 
     int first = 1, last = datasetCount, threads = 4;
@@ -821,7 +840,7 @@ int main(int argc, char** argv)
     if (!valid)
     {
         cerr << "Usage: OpenMP [--suite | --dataset 1..100] [--threads 1..256]\n"
-             << "       OpenMP --demo\n";
+             << "       OpenMP --test | --demo\n";
         return 1;
     }
 
