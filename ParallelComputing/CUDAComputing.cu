@@ -15,11 +15,19 @@ using Vector = std::vector<double>;
 // test settings
 constexpr double TOLERANCE = 1e-10;
 constexpr int MAX_ITERATIONS = 100;
-constexpr int NUM_SIZES = 100;     // number of different matrix sizes
-constexpr int MIN_N = 10;          // smallest matrix: 10x10 = 800 bytes
-constexpr int MAX_N_CAP = 12000;   // largest matrix: 12000x12000 ~ 1.1 GB
-constexpr int REPEATS = 5;         // runs per setting, time is averaged
-const int BLOCK_SIZES[] = { 64, 128, 256, 512, 1024 };  // threads per block
+constexpr int REPEATS = 5;
+const int BLOCK_SIZES[] = { 64, 128, 256, 512, 1024 }; 
+
+// dataset
+constexpr int datasetSizes[] = {
+    6, 12, 64, 128, 256, 512, 1024, 2048, 4096, 8192
+};
+constexpr int variantsPerSize = 10;
+
+// Diagonal value of the matrix for variant 1..variantsPerSize.
+double diagonalFor(int variantId) {
+    return 4.0 + (variantId - 1) / 128.0;
+}
 
 // Stop the program if any CUDA call fails.
 #define CUDA_CHECK(call)                                                    \
@@ -32,7 +40,7 @@ const int BLOCK_SIZES[] = { 64, 128, 256, 512, 1024 };  // threads per block
         }                                                                   \
     } while (0)
 
-// ---------------------------------------------------------------- kernels
+// kernels
 // Shared memory size is given at launch time: block * sizeof(double).
 
 // y = A * x : one block per matrix row, threads share the dot product.
@@ -86,7 +94,7 @@ __global__ void updateDirectionKernel(const double* r, double* p, double beta, i
     if (i < n) p[i] = r[i] + beta * p[i];
 }
 
-// ---------------------------------------------------------- host helpers
+// host helpers
 
 int blocksFor(int n, int block) { return (n + block - 1) / block; }
 
@@ -100,10 +108,10 @@ double gpuDot(const double* d_a, const double* d_b, double* d_tmp, int n, int bl
 }
 
 // Flattened (row-major) symmetric positive definite matrix.
-Vector makeMatrix(std::size_t n) {
+Vector makeMatrix(std::size_t n, double diag) {
     Vector A(n * n, 0.0);
     for (std::size_t i = 0; i < n; ++i) {
-        A[i * n + i] = 4.0;
+        A[i * n + i] = diag;
         if (i + 1 < n) {
             A[i * n + i + 1] = -1.0;
             A[(i + 1) * n + i] = -1.0;
@@ -128,28 +136,13 @@ double dotHost(const Vector& a, const Vector& b) {
     return sum;
 }
 
-// n matrix sizes, spaced geometrically from minN to maxN (each one different).
-std::vector<int> makeSizes(int count, int minN, int maxN) {
-    std::vector<int> sizes;
-    const double ratio = std::pow((double)maxN / minN, 1.0 / (count - 1));
-    int prev = 0;
-    for (int i = 0; i < count; ++i) {
-        int n = (int)std::round(minN * std::pow(ratio, i));
-        n = std::max(n, prev + 1);
-        if (n > maxN) break;
-        sizes.push_back(n);
-        prev = n;
-    }
-    return sizes;
-}
-
 // Time between two time points, in milliseconds.
 double elapsedMs(std::chrono::steady_clock::time_point a,
     std::chrono::steady_clock::time_point b) {
     return std::chrono::duration<double, std::milli>(b - a).count();
 }
 
-// ------------------------------------------------------ CG on the GPU
+// CG on the GPU
 
 // d_A, d_b and d_x are already on the device.
 bool conjugateGradient(const double* d_A, const double* d_b, double* d_x, int n, int block,
@@ -198,7 +191,7 @@ bool conjugateGradient(const double* d_A, const double* d_b, double* d_x, int n,
     return !failed && rr <= toleranceSquared;
 }
 
-// ------------------------------------------------------ one test setting
+// one test setting
 
 struct Result {
     double avgMs;      // total = host->device + solve + device->host
@@ -265,28 +258,30 @@ int main() {
     std::size_t freeBytes = 0, totalBytes = 0;
     CUDA_CHECK(cudaMemGetInfo(&freeBytes, &totalBytes));
     const int maxByGpu = (int)std::sqrt(0.7 * freeBytes / sizeof(double));
-    const int maxN = std::min(MAX_N_CAP, maxByGpu);
-    const std::vector<int> sizes = makeSizes(NUM_SIZES, MIN_N, maxN);
+    const int numSizes = (int)(sizeof(datasetSizes) / sizeof(datasetSizes[0]));
 
     std::cout << "Technology = CUDA\n";
     std::cout << "GPU = " << prop.name << '\n';
     std::cout << "Tolerance = " << TOLERANCE << '\n';
-    std::cout << "Matrix sizes tested = " << sizes.size() << " (n = " << sizes.front()
-        << " to " << sizes.back() << ")\n";
+    std::cout << "Matrix sizes tested = " << numSizes << " (n = " << datasetSizes[0]
+        << " to " << datasetSizes[numSizes - 1] << ")\n";
+    std::cout << "Variants per size = " << variantsPerSize << " (diagonal "
+        << diagonalFor(1) << " to " << diagonalFor(variantsPerSize) << ")\n";
     std::cout << "Repeats per setting = " << REPEATS << "\n\n";
 
     std::ofstream csv("cg_cuda_results.csv");
-    csv << "n,matrix_bytes,threads_per_block,avg_ms,h2d_ms,solve_ms,d2h_ms,iterations,converged,max_error,residual_norm\n";
+    csv << "n,variant,diagonal,matrix_bytes,threads_per_block,avg_ms,h2d_ms,solve_ms,d2h_ms,iterations,converged,max_error,residual_norm\n";
     csv << std::scientific << std::setprecision(6);
 
-    std::cout << std::left << std::setw(8) << "n" << std::setw(14) << "Matrix (MB)"
+    std::cout << std::left << std::setw(8) << "n" << std::setw(6) << "Var"
+        << std::setw(10) << "Diag" << std::setw(14) << "Matrix (MB)"
         << std::setw(10) << "Threads" << std::setw(14) << "Time (ms)"
         << std::setw(8) << "Iter" << std::setw(11) << "Converged"
         << "Max error\n";
 
     // Untimed warm-up runs so the first real test is not slower than the others.
     {
-        const Vector A = makeMatrix(64);
+        const Vector A = makeMatrix(64, 4.0);
         const Vector b = multiplyHost(A, Vector(64, 1.0));
         double* d_A, * d_b, * d_x;
         CUDA_CHECK(cudaMalloc(&d_A, A.size() * sizeof(double)));
@@ -296,44 +291,56 @@ int main() {
         cudaFree(d_A); cudaFree(d_b); cudaFree(d_x);
     }
 
-    for (int n : sizes) {
-        Vector A, b;
-        try {
-            A = makeMatrix(n);
-            b = multiplyHost(A, Vector(n, 1.0));  // b = A * [1, 1, ..., 1]
+    for (int n : datasetSizes) {
+        if (n > maxByGpu) {
+            std::cerr << "Skip n = " << n << " (not enough GPU memory)\n";
+            continue;
         }
-        catch (const std::bad_alloc&) {
-            std::cerr << "Not enough host memory for n = " << n << ", stopping.\n";
-            break;
-        }
-
-        double* d_A, * d_b, * d_x;
-        CUDA_CHECK(cudaMalloc(&d_A, A.size() * sizeof(double)));
-        CUDA_CHECK(cudaMalloc(&d_b, n * sizeof(double)));
-        CUDA_CHECK(cudaMalloc(&d_x, n * sizeof(double)));
 
         const double matrixBytes = (double)n * n * sizeof(double);
 
-        for (int block : BLOCK_SIZES) {
-            const Result res = runTest(A, b, n, block, REPEATS, d_A, d_b, d_x);
+        for (int v = 1; v <= variantsPerSize; ++v) {
+            const double diag = diagonalFor(v);
 
-            std::cout << std::left << std::fixed << std::setprecision(4)
-                << std::setw(8) << n
-                << std::setw(14) << matrixBytes / (1024.0 * 1024.0)
-                << std::setw(10) << block
-                << std::setw(14) << res.avgMs
-                << std::setw(8) << res.iterations
-                << std::setw(11) << (res.converged ? "Yes" : "No")
-                << std::scientific << std::setprecision(3) << res.maxError << '\n';
+            Vector A, b;
+            try {
+                A = makeMatrix(n, diag);
+                b = multiplyHost(A, Vector(n, 1.0));  // b = A * [1, 1, ..., 1]
+            }
+            catch (const std::bad_alloc&) {
+                std::cerr << "Not enough host memory for n = " << n << ", skipping.\n";
+                break;
+            }
 
-            csv << n << ',' << (long long)matrixBytes << ',' << block << ','
-                << res.avgMs << ',' << res.h2dMs << ',' << res.solveMs << ',' << res.d2hMs << ','
-                << res.iterations << ','
-                << (res.converged ? "Yes" : "No") << ','
-                << res.maxError << ',' << res.residualNorm << '\n';
+            double* d_A, * d_b, * d_x;
+            CUDA_CHECK(cudaMalloc(&d_A, A.size() * sizeof(double)));
+            CUDA_CHECK(cudaMalloc(&d_b, n * sizeof(double)));
+            CUDA_CHECK(cudaMalloc(&d_x, n * sizeof(double)));
+
+            for (int block : BLOCK_SIZES) {
+                const Result res = runTest(A, b, n, block, REPEATS, d_A, d_b, d_x);
+
+                std::cout << std::left << std::fixed << std::setprecision(4)
+                    << std::setw(8) << n
+                    << std::setw(6) << v
+                    << std::setw(10) << diag
+                    << std::setw(14) << matrixBytes / (1024.0 * 1024.0)
+                    << std::setw(10) << block
+                    << std::setw(14) << res.avgMs
+                    << std::setw(8) << res.iterations
+                    << std::setw(11) << (res.converged ? "Yes" : "No")
+                    << std::scientific << std::setprecision(3) << res.maxError << '\n';
+
+                csv << n << ',' << v << ',' << diag << ','
+                    << (long long)matrixBytes << ',' << block << ','
+                    << res.avgMs << ',' << res.h2dMs << ',' << res.solveMs << ',' << res.d2hMs << ','
+                    << res.iterations << ','
+                    << (res.converged ? "Yes" : "No") << ','
+                    << res.maxError << ',' << res.residualNorm << '\n';
+            }
+
+            cudaFree(d_A); cudaFree(d_b); cudaFree(d_x);
         }
-
-        cudaFree(d_A); cudaFree(d_b); cudaFree(d_x);
     }
 
     std::cout << "\nResults saved to cg_cuda_results.csv\n";
