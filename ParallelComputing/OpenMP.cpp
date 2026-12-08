@@ -42,7 +42,7 @@ constexpr int maxIterations = 100;
 // Shared dataset mapping: identical to the MPI implementation.
 constexpr int datasetSizes[] =
 {
-    6, 16, 64, 128, 256, 512, 1024, 2048, 4096, 8192
+    6, 12, 64, 128, 256, 512, 1024, 2048, 4096, 8196
 };
 constexpr int variantsPerSize = 10;
 constexpr int datasetCount = static_cast<int>(sizeof(datasetSizes) / sizeof(datasetSizes[0]))
@@ -55,7 +55,9 @@ static int matrixSizeFor(int datasetId)
 
 static double diagonalFor(int datasetId)
 {
-    return 4.0 + ((datasetId - 1) % variantsPerSize) * 0.125;
+    const int variantId = (datasetId - 1) % variantsPerSize + 1;
+
+    return 4.0 + (variantId - 1) / 128.0;
 }
 
 // ======================================================
@@ -339,9 +341,9 @@ struct Measurement
 
 static void validate(int n, int threads)
 {
-    if (n < 1 || n > 8192 || threads < 1 || threads > 256)
+    if (n < 1 || n > 8196 || threads < 1 || threads > 256)
     {
-        throw invalid_argument("N must be 1..8192 and threads 1..256.");
+        throw invalid_argument("N must be 1..8196 and threads 1..256.");
     }
 }
 
