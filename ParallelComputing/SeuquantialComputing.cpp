@@ -1,10 +1,33 @@
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <iomanip>
 #include <iostream>
+#include <string_view>
 #include <vector>
+
+constexpr int datasetSizes[] = {6, 16, 64, 128, 256, 512, 1024, 2048, 4096, 8192};
+constexpr int variantsPerSize = 10;
+constexpr int datasetCount = static_cast<int>(sizeof(datasetSizes) / sizeof(datasetSizes[0]))
+    * variantsPerSize;
+
+// Keep this dataset mapping identical in the sequential and MPI programs.
+// Each variant changes the diagonal, preserving symmetry and positive definiteness.
+int matrixSizeFor(int datasetId) {
+    return datasetSizes[(datasetId - 1) / variantsPerSize];
+}
+
+double diagonalFor(int datasetId) {
+    return 4.0 + ((datasetId - 1) % variantsPerSize) * 0.125;
+}
+
+bool parseDatasetId(std::string_view text, int& id) {
+    const auto result = std::from_chars(text.data(), text.data() + text.size(), id);
+    return result.ec == std::errc{} && result.ptr == text.data() + text.size()
+        && id >= 1 && id <= datasetCount;
+}
 
 using Vector = std::vector<double>;
 using Matrix = std::vector<Vector>;
@@ -29,12 +52,12 @@ Vector multiply(const Matrix& A, const Vector& x) {
     return result;
 }
 
-Matrix makeMatrix(std::size_t n) {
+Matrix makeMatrix(std::size_t n, double diagonal) {
     Matrix A(n, Vector(n, 0.0));
 
     // Symmetric positive definite matrix.
     for (std::size_t i = 0; i < n; ++i) {
-        A[i][i] = 4.0;
+        A[i][i] = diagonal;
 
         if (i + 1 < n) {
             A[i][i + 1] = -1.0;
@@ -97,13 +120,10 @@ bool conjugateGradient(const Matrix& A, const Vector& b, Vector& x,
     return rr <= toleranceSquared;
 }
 
-int main() {
-    constexpr std::size_t n = 1024;  // Try 1024 or 2048.
+int runSequential(std::size_t n, int datasetId = 0) {
     constexpr double tolerance = 1e-10;
     constexpr int maxIterations = 100;
-    static_assert(n > 0, "The problem size must be greater than zero.");
-
-    const Matrix A = makeMatrix(n);
+    const Matrix A = makeMatrix(n, datasetId ? diagonalFor(datasetId) : 4.0);
 
     // Set the known solution to [1, 1, ..., 1] and calculate b = A * expected.
     const Vector expected(n, 1.0);
@@ -128,6 +148,16 @@ int main() {
         maxError = std::max(maxError, std::abs(x[i] - expected[i]));
     }
 
+    const double residualNorm = std::sqrt(dot(residual, residual));
+    if (datasetId) {
+        const bool passed = converged && residualNorm <= tolerance && maxError <= tolerance;
+        std::cout << std::defaultfloat << std::setprecision(12)
+                  << datasetId << ',' << n << ',' << n * n * sizeof(double)
+                  << ",sequential,1," << elapsed.count() << ',' << iterations << ','
+                  << residualNorm << ',' << maxError << ',' << (passed ? "PASS" : "FAIL") << '\n';
+        return passed ? 0 : 1;
+    }
+
     std::cout << "Technology = Sequential\n";
     std::cout << "Timing scope = CG solve only (single measurement)\n";
     std::cout << "Comparison baseline = Sequential time for this matrix size\n";
@@ -143,8 +173,31 @@ int main() {
     }
 
     std::cout << std::scientific;
-    std::cout << "Residual norm = " << std::sqrt(dot(residual, residual)) << '\n';
+    std::cout << "Residual norm = " << residualNorm << '\n';
     std::cout << "Maximum solution error = " << maxError << '\n';
 
     return converged ? 0 : 1;
+}
+
+int main(int argc, char** argv) {
+    if (argc == 1) {
+        return runSequential(1024);
+    }
+
+    const std::string_view option = argv[1];
+    int first = 1;
+    int last = datasetCount;
+    if (argc == 3 && option == "--dataset" && parseDatasetId(argv[2], first)) {
+        last = first;
+    } else if (argc != 2 || option != "--suite") {
+        std::cerr << "Usage: Sequential [--suite | --dataset 1..100]\n";
+        return 1;
+    }
+
+    std::cout << "dataset_id,n,matrix_bytes,implementation,ranks,solve_ms,iterations,residual_norm,max_error,passed\n";
+    int status = 0;
+    for (int id = first; id <= last; ++id) {
+        status |= runSequential(matrixSizeFor(id), id);
+    }
+    return status;
 }
