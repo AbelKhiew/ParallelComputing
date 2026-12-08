@@ -15,7 +15,7 @@
 
 using namespace std;
 
-constexpr int datasetSizes[] = {6, 12, 64, 128, 256, 512, 1024, 2048, 4096, 8196};
+constexpr int datasetSizes[] = {6, 12, 64, 128, 256, 512, 1024, 2048, 4096, 8192};
 constexpr int variantsPerSize = 10;
 constexpr int datasetCount = static_cast<int>(sizeof(datasetSizes) / sizeof(datasetSizes[0]))
     * variantsPerSize;
@@ -336,7 +336,7 @@ static void validate(int n, int threads)
 {
     if (n < 1 || n > datasetSizes[datasetCount / variantsPerSize - 1] || threads < 1 || threads > 256)
     {
-        throw invalid_argument("N must be 1..8196 and threads 1..256.");
+        throw invalid_argument("N must be 1..8192 and threads 1..256.");
     }
 }
 

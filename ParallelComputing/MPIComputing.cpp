@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-constexpr int datasetSizes[] = {6, 12, 64, 128, 256, 512, 1024, 2048, 4096, 8196};
+constexpr int datasetSizes[] = {6, 12, 64, 128, 256, 512, 1024, 2048, 4096, 8192};
 constexpr int variantsPerSize = 10;
 constexpr int datasetCount = static_cast<int>(sizeof(datasetSizes) / sizeof(datasetSizes[0]))
     * variantsPerSize;
