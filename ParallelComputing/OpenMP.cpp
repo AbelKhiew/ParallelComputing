@@ -1,15 +1,17 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <stdexcept>
-#include <sstream>
 #include <limits>
 #include <string>
 #include <vector>
 #include <omp.h>
+
+#ifndef _OPENMP
+#error OpenMP is not enabled. Compile with /openmp (MSVC) or -fopenmp (GCC).
+#endif
 
 using namespace std;
 
@@ -37,10 +39,29 @@ constexpr double tolerance = 1e-10;
 constexpr double toleranceSquared = tolerance * tolerance;
 constexpr int maxIterations = 100;
 
+// Shared dataset mapping: identical to the MPI implementation.
+constexpr int datasetSizes[] =
+{
+    6, 16, 64, 128, 256, 512, 1024, 2048, 4096, 8192
+};
+constexpr int variantsPerSize = 10;
+constexpr int datasetCount = static_cast<int>(sizeof(datasetSizes) / sizeof(datasetSizes[0]))
+* variantsPerSize;
+
+static int matrixSizeFor(int datasetId)
+{
+    return datasetSizes[(datasetId - 1) / variantsPerSize];
+}
+
+static double diagonalFor(int datasetId)
+{
+    return 4.0 + ((datasetId - 1) % variantsPerSize) * 0.125;
+}
+
 // ======================================================
 // Generate SPD matrix and right-hand side
 // ======================================================
-static Problem makeProblem(int n)
+static Problem makeProblem(int n, double diagonal = 4.0)
 {
     Problem problem
     {
@@ -50,11 +71,11 @@ static Problem makeProblem(int n)
         vector<double>(n)
     };
 
-    // Same matrix as the group's sequential, MPI and CUDA solvers.
+    // Generate the same matrix as the group MPI implementation.
     for (int i = 0; i < n; ++i)
     {
         const size_t row = static_cast<size_t>(i) * n;
-        problem.A[row + i] = 4.0;
+        problem.A[row + i] = diagonal;
 
         if (i > 0)
         {
@@ -81,7 +102,6 @@ static Problem makeProblem(int n)
         }
 
         problem.b[i] = sum;
-
     }
 
     return problem;
@@ -107,12 +127,20 @@ static Check verify(const Problem& a, const vector<double>& x)
         }
 
         double r = static_cast<double>(a.b[i] - ax);
+        double elementError = abs(x[i] - a.expected[i]);
 
-        r2 += r * r;
+        if (!isfinite(x[i]) || !isfinite(r) || !isfinite(elementError))
+        {
+            finite = false;
+            r2 = numeric_limits<double>::infinity();
+            error = numeric_limits<double>::infinity();
+        }
 
-        finite = finite && isfinite(x[i]) && isfinite(r);
-
-        error = max(error, abs(x[i] - a.expected[i]));
+        else
+        {
+            r2 += r * r;
+            error = max(error, elementError);
+        }
 
     }
 
@@ -330,453 +358,203 @@ static Measurement measure(const Problem& problem, int threads)
 
     Check check = verify(problem, x);
     check.passed = check.passed && result.converged && !result.breakdown
-        && check.maxError <= 1e-5 && result.threads == threads;
+        && check.maxError <= tolerance && result.threads == threads
+        && isfinite(milliseconds) && milliseconds >= 0.0;
     vector<double> firstValues(x.begin(), x.begin() + min(problem.n, 5));
     return { result, check, milliseconds, firstValues };
 }
 
-static double median(vector<double> times)
-{
-    sort(times.begin(), times.end());
-    const size_t m = times.size() / 2;
-    return times.size() % 2 ? times[m] : (times[m - 1] + times[m]) / 2.0;
-}
-
 // ======================================================
-// Console output
+// Result output and dataset execution
 // ======================================================
-static void printLine(char symbol = '-', int width = 88)
+static void printResult(int n, int threads, const Measurement& m)
 {
-    cout << string(width, symbol) << '\n';
-}
+    cout << "Technology = OpenMP\n";
+    cout << "OpenMP model = Hybrid (SPMD and loop parallelism)\n";
+    cout << "Requested threads = " << threads << '\n';
+    cout << "Actual threads = " << m.result.threads << '\n';
+    cout << "Tolerance = " << scientific << setprecision(1) << tolerance << '\n';
+    cout << "Maximum iterations = " << maxIterations << '\n';
+    cout << "Timing scope = CG solve only (single measurement)\n";
+    cout << "Matrix size = " << n << " x " << n << '\n';
+    cout << "Iterations = " << m.result.iterations << '\n';
+    cout << "Converged = " << (m.result.converged ? "Yes" : "No") << '\n';
+    cout << "Time taken = " << fixed << setprecision(6) << m.milliseconds << " ms\n";
 
-static void printTitle(const string& title)
-{
-    cout << '\n';
-    printLine('=');
-    cout << "HYBRID OPENMP CGM | " << title << '\n';
-    printLine('=');
-    cout << "Tolerance: " << scientific << setprecision(1) << tolerance
-        << "   |   Maximum iterations: " << maxIterations << '\n';
-    cout << "Expected solution: all ones   |   Initial guess: all zeros\n";
+    for (size_t i = 0; i < m.firstValues.size(); ++i)
+    {
+        cout << "x" << i + 1 << " = " << m.firstValues[i] << '\n';
+    }
+
+    cout << "Residual norm = " << scientific << setprecision(8) << m.check.residual << '\n';
+    cout << "Maximum solution error = " << m.check.maxError << '\n';
+    cout << "Result = " << (m.check.passed ? "PASS" : "FAIL") << "\n\n";
     cout << defaultfloat;
 }
 
-static void printResultHeader()
+static int runOpenMP(int n, int threads, int datasetId = 0)
 {
-    printLine();
-    cout << right << setw(6) << "N" << setw(8) << "Req."
-        << setw(8) << "Actual" << setw(7) << "Iters"
-        << setw(16) << "Residual norm" << setw(16) << "Max error"
-        << setw(15) << "Time (ms)" << setw(10) << "Status" << '\n';
-    printLine();
-}
+    validate(n, threads);
+    const double diagonal = datasetId ? diagonalFor(datasetId) : 4.0;
+    const Problem problem = makeProblem(n, diagonal);
+    const Measurement m = measure(problem, threads);
 
-static void printResult(int n, int threads, const Measurement& m)
-{
-    cout << right << setw(6) << n << setw(8) << threads
-        << setw(8) << m.result.threads << setw(7) << m.result.iterations
-        << scientific << setprecision(8)
-        << setw(16) << m.check.residual << setw(16) << m.check.maxError
-        << fixed << setprecision(6) << setw(15) << m.milliseconds
-        << setw(10) << (m.check.passed ? "PASS" : "FAIL") << '\n';
-    cout << "  Converged: " << (m.result.converged ? "Yes" : "No")
-        << "   |   Solution (first " << m.firstValues.size() << "):" << '\n';
-    cout << "    ";
-
-    for (double value : m.firstValues)
+    if (datasetId)
     {
-        cout << fixed << setprecision(12) << value << ' ';
-    }
-
-    cout << defaultfloat << "\n\n";
-}
-
-static void printSummary(const string& title, int total, int completed, int passed)
-{
-    printLine('=');
-    cout << title << '\n';
-    printLine();
-    cout << "Total tests : " << total << '\n'
-        << "Passed      : " << passed << '\n'
-        << "Failed      : " << completed - passed << '\n'
-        << "Not run     : " << total - completed << '\n';
-    printLine('=');
-}
-
-int AssgnOpenMP(int n, int threads)
-{
-    try
-    {
-        validate(n, threads);
-        const Problem problem = makeProblem(n);
-        printTitle("PROGRAM OUTPUT");
-        cout << "Matrix: " << n << " x " << n << "   |   Requested threads: " << threads << '\n';
-        const Measurement warm = measure(problem, threads);
-        Measurement m = measure(problem, threads);
-        m.check.passed = warm.check.passed && m.check.passed;
-        printResultHeader();
-        printResult(n, threads, m);
-        const bool passed = m.check.passed;
-        printSummary("PROGRAM SUMMARY", 1, 1, passed ? 1 : 0);
-        return passed ? 0 : 1;
-    }
-
-    catch (const exception& e)
-    {
-        cerr << "Error: " << e.what() << '\n';
-        return 1;
-    }
-}
-
-// ======================================================
-// Correctness tests: six matrix sizes, four thread counts
-// ======================================================
-int testOpenMP()
-{
-    const vector<int> sizes{ 1, 3, 17, 128, 512, 1024 };
-    const vector<int> counts{ 1, 2, 4, 8 };
-    const int total = static_cast<int>(sizes.size() * counts.size());
-    int completed = 0, passed = 0;
-    printTitle("CORRECTNESS TESTING");
-    cout << "Matrix sizes: 1, 3, 17, 128, 512, 1024   |   Threads: 1, 2, 4, 8\n";
-
-    for (int n : sizes)
-    {
-        try
-        {
-            const Problem problem = makeProblem(n);
-            cout << "\nMatrix: " << n << " x " << n << '\n';
-            printResultHeader();
-
-            for (int threads : counts)
-            {
-                try
-                {
-                    const Measurement warm = measure(problem, threads);
-                    Measurement m = measure(problem, threads);
-                    m.check.passed = m.check.passed && warm.check.passed;
-                    printResult(n, threads, m);
-                    ++completed;
-
-                    if (m.check.passed)
-                    {
-                        ++passed;
-                    }
-                }
-
-                catch (const exception& e)
-                {
-                    cerr << "Error (N=" << n << ", threads=" << threads << "): " << e.what() << '\n';
-                }
-            }
-        }
-
-        catch (const exception& e)
-        {
-            cerr << "Error (N=" << n << "): " << e.what() << '\n';
-        }
-    }
-
-    printSummary("CORRECTNESS TEST SUMMARY", total, completed, passed);
-    cout << (passed == total ? "All OpenMP tests passed.\n" : "Some OpenMP tests did not pass.\n");
-    return passed == total ? 0 : 1;
-}
-
-// ======================================================
-// Performance benchmark: one warm-up and repeated timed solves
-// ======================================================
-struct BenchmarkRow
-{
-    int requested, actual, minIterations, maxIterations;
-    double medianMs, minMs, maxMs, residual, maxError;
-    bool passed;
-};
-
-static BenchmarkRow benchmarkCase(const Problem& problem, int threads, int repeats)
-{
-    const Measurement warm = measure(problem, threads);
-    BenchmarkRow row{ threads, warm.result.threads, maxIterations, 0, 0, 0, 0, 0, 0, warm.check.passed };
-    vector<double> times;
-
-    for (int i = 0; i < repeats; ++i)
-    {
-        const Measurement m = measure(problem, threads);
-        times.push_back(m.milliseconds);
-        row.minIterations = min(row.minIterations, m.result.iterations);
-        row.maxIterations = max(row.maxIterations, m.result.iterations);
-        row.residual = isfinite(m.check.residual) ? max(row.residual, m.check.residual)
-            : numeric_limits<double>::infinity();
-        row.maxError = isfinite(m.check.maxError) ? max(row.maxError, m.check.maxError)
-            : numeric_limits<double>::infinity();
-        row.passed = row.passed && m.check.passed && m.result.threads == row.actual;
-    }
-
-    row.medianMs = median(times);
-    row.minMs = *min_element(times.begin(), times.end());
-    row.maxMs = *max_element(times.begin(), times.end());
-    return row;
-}
-
-static void printMetric(double value, int width)
-{
-    if (isfinite(value) && value > 0.0)
-    {
-        cout << fixed << setprecision(3) << setw(width) << value;
+        // Same CSV column order as MPI, with threads instead of ranks.
+        cout << defaultfloat << setprecision(12)
+            << datasetId << ',' << n << ','
+            << static_cast<size_t>(n) * n * sizeof(double) << ','
+            << "openmp-hybrid," << m.result.threads << ','
+            << m.milliseconds << ',' << m.result.iterations << ','
+            << m.check.residual << ',' << m.check.maxError << ','
+            << (m.check.passed ? "PASS" : "FAIL") << '\n';
     }
 
     else
     {
-        cout << setw(width) << "N/A";
+        printResult(n, threads, m);
     }
+
+    if (m.result.threads != threads)
+    {
+        cerr << "Thread mismatch: requested " << threads
+            << ", actual " << m.result.threads << '\n';
+    }
+
+    return m.check.passed ? 0 : 1;
 }
 
-int benchmarkOpenMP(int n, int maxThreads, int repeats, double sequentialMilliseconds)
+// Optional correctness tests; not part of the timed dataset suite.
+static int testOpenMP()
 {
-    try
+    const int sizes[] = { 1, 3, 17, 128, 512, 1024 };
+    const int counts[] = { 1, 2, 4, 8 };
+    int total = 0, passed = 0;
+
+    cout << "========================================================\n";
+    cout << "OPENMP CORRECTNESS TESTING\n";
+    cout << "========================================================\n\n";
+
+    for (int n : sizes)
     {
-        validate(n, maxThreads);
-
-        if (repeats < 1 || repeats > 100 || !isfinite(sequentialMilliseconds) || sequentialMilliseconds < 0.0)
-        {
-            throw invalid_argument("Invalid repeat count or sequential time.");
-        }
-
         const Problem problem = makeProblem(n);
-        vector<int> counts{ 1 };
-
-        for (int t = 2; t <= maxThreads; t *= 2)
-        {
-            counts.push_back(t);
-        }
-
-        if (counts.back() != maxThreads)
-        {
-            counts.push_back(maxThreads);
-        }
-
-        const string base = "openmp_hybrid_benchmark_" + to_string(n);
-        string filename = base + ".csv";
-
-        for (int run = 2; ifstream(filename).good(); ++run)
-        {
-            filename = base + "_" + to_string(run) + ".csv";
-        }
-
-        ofstream csv(filename);
-
-        if (!csv)
-        {
-            throw runtime_error("Cannot open " + filename);
-        }
-
-        csv << "version,n,requested_threads,actual_threads,repeats,median_ms,min_ms,max_ms,one_thread_speedup,one_thread_efficiency_pct,group_sequential_ms,group_speedup,group_efficiency_pct,min_iterations,max_iterations,worst_residual_norm,worst_max_error,passed\n";
-        csv << setprecision(15);
-        vector<BenchmarkRow> rows;
-        printTitle("PERFORMANCE BENCHMARK");
-        cout << "Matrix: " << n << " x " << n << "   |   Repeats: " << repeats << "   |   Warm-up: 1\n";
-        cout << "Timing: CG solve only (ms). Input generation and verification excluded.\n";
-        cout << "Scaling baseline: Hybrid OpenMP with 1 thread.\n";
-
-        if (sequentialMilliseconds > 0.0)
-        {
-            cout << "Group sequential median: " << fixed << setprecision(6) << sequentialMilliseconds << " ms\n";
-        }
-
-        else
-        {
-            cout << "Displayed speedup and efficiency use the one-thread OpenMP baseline.\n";
-            cout << "Speedup and efficiency vs. sequential = N/A without a matching baseline time.\n";
-            cout << "Group sequential baseline: not supplied.\n";
-        }
-
-        printLine();
-        cout << right << setw(6) << "Req." << setw(8) << "Actual"
-            << setw(15) << "Median (ms)" << setw(15) << "Min (ms)" << setw(15) << "Max (ms)"
-            << setw(12) << "Speedup" << setw(10) << "Eff. (%)" << setw(7) << "Status" << '\n';
-        printLine();
-        int passed = 0, bestThreads = 0;
-        double oneThread = 0.0, bestMs = numeric_limits<double>::infinity();
 
         for (int threads : counts)
         {
-            const BenchmarkRow row = benchmarkCase(problem, threads, repeats);
-            rows.push_back(row);
+            const Measurement m = measure(problem, threads);
+            ++total;
 
-            if (threads == 1 && row.passed)
-            {
-                oneThread = row.medianMs;
-            }
-
-            const double scaling = row.passed && row.medianMs > 0.0 ? oneThread / row.medianMs : 0.0;
-            const double efficiency = 100.0 * scaling / row.actual;
-            const double groupSpeedup = row.passed && row.medianMs > 0.0 ? sequentialMilliseconds / row.medianMs : 0.0;
-            const double groupEfficiency = 100.0 * groupSpeedup / row.actual;
-            cout << right << setw(6) << row.requested << setw(8) << row.actual
-                << fixed << setprecision(6) << setw(15) << row.medianMs
-                << setw(15) << row.minMs << setw(15) << row.maxMs;
-            printMetric(scaling, 12);
-            printMetric(efficiency, 10);
-            cout << setw(7) << (row.passed ? "PASS" : "FAIL") << '\n';
-
-            csv << "Hybrid," << n << ',' << row.requested << ',' << row.actual << ',' << repeats
-                << ',' << row.medianMs << ',' << row.minMs << ',' << row.maxMs << ',';
-
-            if (scaling > 0.0)
-            {
-                csv << scaling << ',' << efficiency;
-            }
-
-            else
-            {
-                csv << ',';
-            }
-
-            csv << ',';
-
-            if (sequentialMilliseconds > 0.0)
-            {
-                csv << sequentialMilliseconds;
-            }
-
-            csv << ',';
-
-            if (groupSpeedup > 0.0)
-            {
-                csv << groupSpeedup << ',' << groupEfficiency;
-            }
-
-            else
-            {
-                csv << ',';
-            }
-
-            csv << ',' << row.minIterations << ',' << row.maxIterations << ','
-                << row.residual << ',' << row.maxError << ',' << row.passed << '\n';
-
-            if (row.passed)
+            if (m.check.passed)
             {
                 ++passed;
-
-                if (row.medianMs > 0.0 && row.medianMs < bestMs)
-                {
-                    bestMs = row.medianMs;
-                    bestThreads = row.actual;
-                }
             }
-        }
 
-        printLine();
-        cout << "\nNUMERICAL ACCURACY (worst measured values)\n";
-        printLine();
-        cout << right << setw(8) << "Req." << setw(8) << "Actual"
-            << setw(12) << "Min iters" << setw(12) << "Max iters"
-            << setw(19) << "Residual norm" << setw(19) << "Max error" << '\n';
-        printLine();
-
-        for (const BenchmarkRow& row : rows)
-        {
-            cout << right << setw(8) << row.requested << setw(8) << row.actual
-                << setw(12) << row.minIterations << setw(12) << row.maxIterations
-                << scientific << setprecision(8) << setw(19) << row.residual
-                << setw(19) << row.maxError << '\n';
-        }
-
-        if (sequentialMilliseconds > 0.0)
-        {
-            cout << "\nGROUP BASELINE COMPARISON (user-supplied sequential median)\n";
-            printLine();
-            cout << right << setw(10) << "Threads" << setw(20) << "Sequential (ms)"
-                << setw(20) << "OpenMP (ms)" << setw(16) << "Speedup (x)" << setw(16) << "Efficiency (%)" << '\n';
-            printLine();
-
-            for (const BenchmarkRow& row : rows)
+            else
             {
-                const double speedup = row.passed && row.medianMs > 0.0 ? sequentialMilliseconds / row.medianMs : 0.0;
-                cout << right << setw(10) << row.actual << fixed << setprecision(6)
-                    << setw(20) << sequentialMilliseconds << setw(20) << row.medianMs;
-                printMetric(speedup, 16);
-                printMetric(100.0 * speedup / row.actual, 16);
-                cout << '\n';
+                cout << "FAILED TEST " << total << '\n';
+                printResult(n, threads, m);
+            }
+        }
+    }
+
+    cout << "Total tests = " << total << '\n';
+    cout << "Passed = " << passed << '\n';
+    cout << "Failed = " << total - passed << '\n';
+    cout << "Result = " << (passed == total ? "PASS" : "FAIL") << "\n\n";
+
+    return passed == total ? 0 : 1;
+}
+
+static int parseNumber(const string& text, int maximum)
+{
+    size_t used = 0;
+    const int value = stoi(text, &used);
+
+    if (used != text.size() || value < 1 || value > maximum)
+    {
+        throw invalid_argument("Number outside the allowed range.");
+    }
+
+    return value;
+}
+
+// ======================================================
+// Command-line interface for group experiments
+// ======================================================
+int main(int argc, char* argv[])
+{
+    try
+    {
+        int n = 512, threads = 4;
+        int first = 0, last = 0;
+        const string option = argc > 1 ? argv[1] : "";
+
+        if (option == "--test" && argc == 2)
+        {
+            return testOpenMP();
+        }
+
+        if (option == "--suite" && (argc == 2 || argc == 3))
+        {
+            first = 1;
+            last = datasetCount;
+
+            if (argc == 3)
+            {
+                threads = parseNumber(argv[2], 256);
             }
         }
 
-        csv.close();
-
-        if (!csv)
+        else if (option == "--dataset" && (argc == 3 || argc == 4))
         {
-            throw runtime_error("CSV write failed: " + filename);
+            first = parseNumber(argv[2], datasetCount);
+            last = first;
+
+            if (argc == 4)
+            {
+                threads = parseNumber(argv[3], 256);
+            }
         }
 
-        cout << '\n';
-        printSummary("BENCHMARK SUMMARY", static_cast<int>(counts.size()), static_cast<int>(rows.size()), passed);
-
-        if (bestThreads > 0)
+        else if (argc == 2 || argc == 3)
         {
-            cout << "Fastest observed: " << bestThreads << " threads\n";
-            cout << "Best median     : " << fixed << setprecision(6) << bestMs << " ms\n";
+            n = parseNumber(option, datasetSizes[datasetCount / variantsPerSize - 1]);
+
+            if (argc == 3)
+            {
+                threads = parseNumber(argv[2], 256);
+            }
         }
 
-        cout << "CSV saved       : " << filename << '\n';
-        printLine('=');
-        cout << defaultfloat;
-        return passed == static_cast<int>(counts.size()) ? 0 : 1;
+        else if (argc != 1)
+        {
+            throw invalid_argument("Invalid command-line arguments.");
+        }
+
+        if (first == 0)
+        {
+            return runOpenMP(n, threads);
+        }
+
+        cout << "dataset_id,n,matrix_bytes,implementation,threads,solve_ms,iterations,residual_norm,max_error,passed\n";
+        int status = 0;
+
+        for (int id = first; id <= last; ++id)
+        {
+            status |= runOpenMP(matrixSizeFor(id), threads, id);
+        }
+
+        return status;
     }
 
     catch (const exception& e)
     {
         cerr << "Error: " << e.what() << '\n';
+        cerr << "Usage: OpenMP [matrix-size [threads]]\n";
+        cerr << "       OpenMP --suite [threads]\n";
+        cerr << "       OpenMP --dataset ID [threads]\n";
+        cerr << "       OpenMP --test\n";
         return 1;
     }
-}
-
-// ======================================================
-// Input validation and main menu (outside all solve timers)
-// ======================================================
-template <typename T>
-static bool readNumber(const string& prompt, T& value, T minimum, T maximum)
-{
-    string line;
-
-    while (true)
-    {
-        cout << prompt;
-
-        if (!getline(cin, line))
-        {
-            return false;
-        }
-
-        istringstream input(line);
-        char extra;
-
-        if ((input >> value) && !(input >> extra) && value >= minimum && value <= maximum)
-        {
-            return true;
-        }
-
-        cout << "Invalid input. Enter a number from " << minimum << " to " << maximum << ".\n";
-    }
-}
-
-int main()
-{
-    int n = 512;
-    int threads = 4;
-    int maxThreads = 8;
-    int repeats = 7;
-    double sequentialMilliseconds = 0.0;
-
-    int status = 0;
-
-    // Program Output
-    status |= AssgnOpenMP(n, threads);
-
-    // Correctness Testing
-    status |= testOpenMP();
-
-    // Performance Benchmark
-    status |= benchmarkOpenMP(n, maxThreads, repeats, sequentialMilliseconds);
-
-    return status;
 }
