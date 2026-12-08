@@ -1,16 +1,39 @@
 // Conjugate Gradient Method - CUDA version
-// Compile: nvcc -O2 -arch=sm_60 CudaConjugateGradient.cu -o cg_cuda
+// Compile: nvcc -std=c++17 -O2 -arch=sm_60 CUDAComputing.cu -o cg_cuda
 // (use sm_60 or higher because atomicAdd(double) is needed)
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdlib>
 #include <iomanip>
 #include <iostream>
+#include <string_view>
 #include <vector>
 #include <cuda_runtime.h>
+
+constexpr int datasetSizes[] = {6, 12, 64, 128, 256, 512, 1024, 2048, 4096, 8196};
+constexpr int variantsPerSize = 10;
+constexpr int datasetCount = static_cast<int>(sizeof(datasetSizes) / sizeof(datasetSizes[0]))
+    * variantsPerSize;
+
+// Keep this dataset mapping identical in the sequential and MPI programs.
+// Each variant changes the diagonal, preserving symmetry and positive definiteness.
+int matrixSizeFor(int datasetId) {
+    return datasetSizes[(datasetId - 1) / variantsPerSize];
+}
+
+double diagonalFor(int datasetId) {
+    return 4.0 + ((datasetId - 1) % variantsPerSize) / 128.0;
+}
+
+bool parseDatasetId(std::string_view text, int& id) {
+    const auto result = std::from_chars(text.data(), text.data() + text.size(), id);
+    return result.ec == std::errc{} && result.ptr == text.data() + text.size()
+        && id >= 1 && id <= datasetCount;
+}
 
 using Vector = std::vector<double>;
 
@@ -94,10 +117,10 @@ double gpuDot(const double* d_a, const double* d_b, double* d_tmp, int n) {
 }
 
 // Flattened (row-major) symmetric positive definite matrix.
-Vector makeMatrix(std::size_t n) {
+Vector makeMatrix(std::size_t n, double diagonal) {
     Vector A(n * n, 0.0);
     for (std::size_t i = 0; i < n; ++i) {
-        A[i * n + i] = 4.0;
+        A[i * n + i] = diagonal;
         if (i + 1 < n) {
             A[i * n + i + 1] = -1.0;
             A[(i + 1) * n + i] = -1.0;
@@ -170,40 +193,42 @@ bool conjugateGradient(const double* d_A, const double* d_b, double* d_x, int n,
     return !failed && rr <= toleranceSquared;
 }
 
-int main() {
-    constexpr int n = 512;  // Try 1024 or 2048.
+int runDataset(int datasetId) {
     constexpr double tolerance = 1e-10;
     constexpr int maxIterations = 100;
+    using Clock = std::chrono::steady_clock;
+    using Milliseconds = std::chrono::duration<double, std::milli>;
 
-    const Vector A = makeMatrix(n);
+    const int n = matrixSizeFor(datasetId);
+    const Vector A = makeMatrix(n, diagonalFor(datasetId));
     const Vector expected(n, 1.0);
     const Vector b = multiplyHost(A, expected);
     Vector x(n, 0.0);
+    const std::size_t matrixBytes = A.size() * sizeof(double);
+    const std::size_t vectorBytes = x.size() * sizeof(double);
 
-    CUDA_CHECK(cudaFree(0));  // warm-up: create the CUDA context before timing
+    double *d_A, *d_b, *d_x;
+    CUDA_CHECK(cudaMalloc(&d_A, matrixBytes));
+    CUDA_CHECK(cudaMalloc(&d_b, vectorBytes));
+    CUDA_CHECK(cudaMalloc(&d_x, vectorBytes));
 
-    double* d_A, * d_b, * d_x;
-    CUDA_CHECK(cudaMalloc(&d_A, A.size() * sizeof(double)));
-    CUDA_CHECK(cudaMalloc(&d_b, n * sizeof(double)));
-    CUDA_CHECK(cudaMalloc(&d_x, n * sizeof(double)));
+    const auto start = Clock::now();
+    CUDA_CHECK(cudaMemcpy(d_A, A.data(), matrixBytes, cudaMemcpyHostToDevice));
+    CUDA_CHECK(cudaMemcpy(d_b, b.data(), vectorBytes, cudaMemcpyHostToDevice));
+    CUDA_CHECK(cudaMemcpy(d_x, x.data(), vectorBytes, cudaMemcpyHostToDevice));
+    CUDA_CHECK(cudaDeviceSynchronize());
 
+    const auto solveStart = Clock::now();
     int iterations = 0;
+    const bool converged = conjugateGradient(d_A, d_b, d_x, n, tolerance, maxIterations, iterations);
+    const auto solveEnd = Clock::now();
+    CUDA_CHECK(cudaMemcpy(x.data(), d_x, vectorBytes, cudaMemcpyDeviceToHost));
+    const auto end = Clock::now();
 
-    // Timing includes host->device copy, solver and device->host copy.
-    const auto start = std::chrono::steady_clock::now();
-    CUDA_CHECK(cudaMemcpy(d_A, A.data(), A.size() * sizeof(double), cudaMemcpyHostToDevice));
-    CUDA_CHECK(cudaMemcpy(d_b, b.data(), n * sizeof(double), cudaMemcpyHostToDevice));
-    CUDA_CHECK(cudaMemcpy(d_x, x.data(), n * sizeof(double), cudaMemcpyHostToDevice));
+    CUDA_CHECK(cudaFree(d_A));
+    CUDA_CHECK(cudaFree(d_b));
+    CUDA_CHECK(cudaFree(d_x));
 
-    const bool converged =
-        conjugateGradient(d_A, d_b, d_x, n, tolerance, maxIterations, iterations);
-
-    CUDA_CHECK(cudaMemcpy(x.data(), d_x, n * sizeof(double), cudaMemcpyDeviceToHost));
-    const auto end = std::chrono::steady_clock::now();
-
-    const std::chrono::duration<double, std::milli> elapsed = end - start;
-
-    // Check the computed solution (same as the sequential version).
     Vector residual = multiplyHost(A, x);
     double maxError = 0.0;
     for (int i = 0; i < n; ++i) {
@@ -211,31 +236,39 @@ int main() {
         maxError = std::max(maxError, std::abs(x[i] - expected[i]));
     }
 
-    // Run information (printed before the results).
-    cudaDeviceProp prop;
-    CUDA_CHECK(cudaGetDeviceProperties(&prop, 0));
-    std::cout << "Technology = CUDA\n";
-    std::cout << "GPU = " << prop.name << '\n';
-    std::cout << "Threads per block = " << BLOCK << '\n';
-    std::cout << "Blocks (mat-vec) = " << n << '\n';
-    std::cout << "Tolerance = " << tolerance << '\n';
+    const double residualNorm = std::sqrt(dotHost(residual, residual));
+    const bool passed = converged && residualNorm <= tolerance && maxError <= tolerance;
+    std::cout << std::defaultfloat << std::setprecision(8)
+              << "Dataset " << datasetId << " | " << n << " x " << n
+              << " | Matrix bytes: " << matrixBytes
+              << " | Solve: " << Milliseconds(solveEnd - solveStart).count() << " ms"
+              << " | Solve and transfers: " << Milliseconds(end - start).count() << " ms"
+              << " | Iterations: " << iterations << " | Residual: " << residualNorm
+              << " | Max error: " << maxError << " | " << (passed ? "PASS" : "FAIL") << '\n';
+    return passed ? 0 : 1;
+}
 
-    std::cout << "Timing scope = CG solve and host/device transfers (single measurement)\n";
-    std::cout << "Speedup vs. sequential = N/A without a matching baseline time.\n";
-    std::cout << "Parallel efficiency = N/A (single GPU)\n";
-    std::cout << "Matrix size = " << n << " x " << n << '\n';
-    std::cout << "Iterations = " << iterations << '\n';
-    std::cout << "Converged = " << (converged ? "Yes" : "No") << '\n';
-    std::cout << std::fixed << std::setprecision(6);
-    std::cout << "Time taken = " << elapsed.count() << " ms\n";
+int main(int argc, char** argv) {
+    const std::string_view option = argc > 1 ? argv[1] : "--suite";
+    int first = 1, last = datasetCount;
+    if (argc == 3 && option == "--dataset" && parseDatasetId(argv[2], first)) {
+        last = first;
+    } else if (argc != 1 && (argc != 2 || option != "--suite")) {
+        std::cerr << "Usage: cg_cuda [--suite | --dataset 1..100]\n";
+        return 1;
+    }
 
-    for (int i = 0; i < std::min(n, 5); ++i)
-        std::cout << "x" << i + 1 << " = " << x[i] << '\n';
+    int device = 0;
+    cudaDeviceProp properties;
+    CUDA_CHECK(cudaGetDevice(&device));
+    CUDA_CHECK(cudaGetDeviceProperties(&properties, device));
+    CUDA_CHECK(cudaFree(0)); // Initialise the CUDA runtime outside the timer.
+    std::cout << "CUDA Conjugate Gradient | GPU: " << properties.name
+              << " | Threads per block: " << BLOCK << '\n';
 
-    std::cout << std::scientific;
-    std::cout << "Residual norm = " << std::sqrt(dotHost(residual, residual)) << '\n';
-    std::cout << "Maximum solution error = " << maxError << '\n';
-
-    cudaFree(d_A); cudaFree(d_b); cudaFree(d_x);
-    return converged ? 0 : 1;
+    int status = 0;
+    for (int id = first; id <= last; ++id) {
+        status |= runDataset(id);
+    }
+    return status;
 }

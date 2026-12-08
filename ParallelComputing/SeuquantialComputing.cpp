@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-constexpr int datasetSizes[] = {6, 16, 64, 128, 256, 512, 1024, 2048, 4096, 8192};
+constexpr int datasetSizes[] = {6, 12, 64, 128, 256, 512, 1024, 2048, 4096, 8196};
 constexpr int variantsPerSize = 10;
 constexpr int datasetCount = static_cast<int>(sizeof(datasetSizes) / sizeof(datasetSizes[0]))
     * variantsPerSize;
@@ -20,7 +20,7 @@ int matrixSizeFor(int datasetId) {
 }
 
 double diagonalFor(int datasetId) {
-    return 4.0 + ((datasetId - 1) % variantsPerSize) * 0.125;
+    return 4.0 + ((datasetId - 1) % variantsPerSize) / 128.0;
 }
 
 bool parseDatasetId(std::string_view text, int& id) {
@@ -68,15 +68,10 @@ Matrix makeMatrix(std::size_t n, double diagonal) {
     return A;
 }
 
-bool conjugateGradient(const Matrix& A, const Vector& b, Vector& x,
+bool conjugateGradientFromZero(const Matrix& A, const Vector& b, Vector& x,
     double tolerance, int maxIterations, int& iterations) {
-    const Vector Ax = multiply(A, x);
-    Vector r(b.size());
-
-    // Start with the residual r = b - Ax.
-    for (std::size_t i = 0; i < b.size(); ++i) {
-        r[i] = b[i] - Ax[i];
-    }
+    // The zero initial solution gives r = b without a matrix-vector multiply.
+    Vector r = b;
 
     Vector p = r;
     double rr = dot(r, r);
@@ -134,7 +129,7 @@ int runSequential(std::size_t n, int datasetId = 0) {
 
     const auto start = std::chrono::steady_clock::now();
     const bool converged =
-        conjugateGradient(A, b, x, tolerance, maxIterations, iterations);
+        conjugateGradientFromZero(A, b, x, tolerance, maxIterations, iterations);
     const auto end = std::chrono::steady_clock::now();
 
     const std::chrono::duration<double, std::milli> elapsed = end - start;
@@ -151,10 +146,12 @@ int runSequential(std::size_t n, int datasetId = 0) {
     const double residualNorm = std::sqrt(dot(residual, residual));
     if (datasetId) {
         const bool passed = converged && residualNorm <= tolerance && maxError <= tolerance;
-        std::cout << std::defaultfloat << std::setprecision(12)
-                  << datasetId << ',' << n << ',' << n * n * sizeof(double)
-                  << ",sequential,1," << elapsed.count() << ',' << iterations << ','
-                  << residualNorm << ',' << maxError << ',' << (passed ? "PASS" : "FAIL") << '\n';
+        std::cout << std::defaultfloat << std::setprecision(8)
+                  << "Dataset " << datasetId << " | " << n << " x " << n
+                  << " | Matrix bytes: " << n * n * sizeof(double)
+                  << " | Solve: " << elapsed.count() << " ms"
+                  << " | Iterations: " << iterations << " | Residual: " << residualNorm
+                  << " | Max error: " << maxError << " | " << (passed ? "PASS" : "FAIL") << '\n';
         return passed ? 0 : 1;
     }
 
@@ -180,21 +177,17 @@ int runSequential(std::size_t n, int datasetId = 0) {
 }
 
 int main(int argc, char** argv) {
-    if (argc == 1) {
-        return runSequential(1024);
-    }
-
-    const std::string_view option = argv[1];
+    const std::string_view option = argc > 1 ? argv[1] : "--suite";
     int first = 1;
     int last = datasetCount;
     if (argc == 3 && option == "--dataset" && parseDatasetId(argv[2], first)) {
         last = first;
-    } else if (argc != 2 || option != "--suite") {
+    } else if (argc != 1 && (argc != 2 || option != "--suite")) {
         std::cerr << "Usage: Sequential [--suite | --dataset 1..100]\n";
         return 1;
     }
 
-    std::cout << "dataset_id,n,matrix_bytes,implementation,ranks,solve_ms,iterations,residual_norm,max_error,passed\n";
+    std::cout << "Sequential Conjugate Gradient (solve only)\n";
     int status = 0;
     for (int id = first; id <= last; ++id) {
         status |= runSequential(matrixSizeFor(id), id);

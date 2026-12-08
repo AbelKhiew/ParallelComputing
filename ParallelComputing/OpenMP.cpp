@@ -1,9 +1,11 @@
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <cstddef>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <string_view>
 #include <stdexcept>
 #include <sstream>
 #include <limits>
@@ -12,6 +14,27 @@
 #include <omp.h>
 
 using namespace std;
+
+constexpr int datasetSizes[] = {6, 12, 64, 128, 256, 512, 1024, 2048, 4096, 8196};
+constexpr int variantsPerSize = 10;
+constexpr int datasetCount = static_cast<int>(sizeof(datasetSizes) / sizeof(datasetSizes[0]))
+    * variantsPerSize;
+
+// Keep this dataset mapping identical in the sequential and MPI programs.
+// Each variant changes the diagonal, preserving symmetry and positive definiteness.
+int matrixSizeFor(int datasetId) {
+    return datasetSizes[(datasetId - 1) / variantsPerSize];
+}
+
+double diagonalFor(int datasetId) {
+    return 4.0 + ((datasetId - 1) % variantsPerSize) / 128.0;
+}
+
+bool parseDatasetId(std::string_view text, int& id) {
+    const auto result = std::from_chars(text.data(), text.data() + text.size(), id);
+    return result.ec == std::errc{} && result.ptr == text.data() + text.size()
+        && id >= 1 && id <= datasetCount;
+}
 
 struct Problem
 {
@@ -40,7 +63,7 @@ constexpr int maxIterations = 100;
 // ======================================================
 // Generate SPD matrix and right-hand side
 // ======================================================
-static Problem makeProblem(int n)
+static Problem makeProblem(int n, double diagonal = 4.0)
 {
     Problem problem
     {
@@ -54,7 +77,7 @@ static Problem makeProblem(int n)
     for (int i = 0; i < n; ++i)
     {
         const size_t row = static_cast<size_t>(i) * n;
-        problem.A[row + i] = 4.0;
+        problem.A[row + i] = diagonal;
 
         if (i > 0)
         {
@@ -311,9 +334,9 @@ struct Measurement
 
 static void validate(int n, int threads)
 {
-    if (n < 1 || n > 8192 || threads < 1 || threads > 256)
+    if (n < 1 || n > datasetSizes[datasetCount / variantsPerSize - 1] || threads < 1 || threads > 256)
     {
-        throw invalid_argument("N must be 1..8192 and threads 1..256.");
+        throw invalid_argument("N must be 1..8196 and threads 1..256.");
     }
 }
 
@@ -733,50 +756,82 @@ int benchmarkOpenMP(int n, int maxThreads, int repeats, double sequentialMillise
 // ======================================================
 // Input validation and main menu (outside all solve timers)
 // ======================================================
-template <typename T>
-static bool readNumber(const string& prompt, T& value, T minimum, T maximum)
+static int runDatasetBenchmark(int first, int last, int threads)
 {
-    string line;
-
-    while (true)
+    cout << "OpenMP Conjugate Gradient (solve only) | Threads: " << threads << '\n';
+    int status = 0;
+    for (int id = first; id <= last; ++id)
     {
-        cout << prompt;
-
-        if (!getline(cin, line))
-        {
-            return false;
-        }
-
-        istringstream input(line);
-        char extra;
-
-        if ((input >> value) && !(input >> extra) && value >= minimum && value <= maximum)
-        {
-            return true;
-        }
-
-        cout << "Invalid input. Enter a number from " << minimum << " to " << maximum << ".\n";
+        const int n = matrixSizeFor(id);
+        validate(n, threads);
+        const Problem problem = makeProblem(n, diagonalFor(id));
+        const Measurement m = measure(problem, threads);
+        const bool passed = m.check.passed && m.check.maxError <= tolerance;
+        cout << defaultfloat << setprecision(8)
+             << "Dataset " << id << " | " << n << " x " << n
+             << " | Matrix bytes: " << problem.A.size() * sizeof(double)
+             << " | Solve: " << m.milliseconds << " ms"
+             << " | Threads: " << m.result.threads << " | Iterations: " << m.result.iterations
+             << " | Residual: " << m.check.residual << " | Max error: " << m.check.maxError
+             << " | " << (passed ? "PASS" : "FAIL") << '\n';
+        status |= passed ? 0 : 1;
     }
+    return status;
 }
 
-int main()
+int main(int argc, char** argv)
 {
-    int n = 512;
-    int threads = 4;
-    int maxThreads = 8;
-    int repeats = 7;
-    double sequentialMilliseconds = 0.0;
+    if (argc == 2 && string_view(argv[1]) == "--demo")
+    {
+        int status = AssgnOpenMP(512, 4);
+        status |= testOpenMP();
+        status |= benchmarkOpenMP(512, 8, 7, 0.0);
+        return status;
+    }
 
-    int status = 0;
+    int first = 1, last = datasetCount, threads = 4;
+    bool datasetSelected = false, threadCountSelected = false, valid = true;
+    for (int i = 1; valid && i < argc; ++i)
+    {
+        const string_view option = argv[i];
+        if (!datasetSelected && option == "--suite")
+        {
+            datasetSelected = true;
+        }
+        else if (!datasetSelected && option == "--dataset" && i + 1 < argc)
+        {
+            valid = parseDatasetId(argv[++i], first);
+            last = first;
+            datasetSelected = true;
+        }
+        else if (!threadCountSelected && option == "--threads" && i + 1 < argc)
+        {
+            const string_view value = argv[++i];
+            const auto parsed = from_chars(value.data(), value.data() + value.size(), threads);
+            valid = parsed.ec == errc{} && parsed.ptr == value.data() + value.size()
+                && threads >= 1 && threads <= 256;
+            threadCountSelected = true;
+        }
+        else
+        {
+            valid = false;
+        }
+    }
 
-    // Program Output
-    status |= AssgnOpenMP(n, threads);
+    if (!valid)
+    {
+        cerr << "Usage: OpenMP [--suite | --dataset 1..100] [--threads 1..256]\n"
+             << "       OpenMP --demo\n";
+        return 1;
+    }
 
-    // Correctness Testing
-    status |= testOpenMP();
-
-    // Performance Benchmark
-    status |= benchmarkOpenMP(n, maxThreads, repeats, sequentialMilliseconds);
-
-    return status;
+    try
+    {
+        return runDatasetBenchmark(first, last, threads);
+    }
+    catch (const exception& e)
+    {
+        cerr << "Error: " << e.what() << '\n';
+        return 1;
+    }
 }
