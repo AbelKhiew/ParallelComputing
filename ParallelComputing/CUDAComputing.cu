@@ -14,10 +14,6 @@
 #include <cuda_runtime.h>
 #include <thrust/copy.h>
 #include <thrust/device_vector.h>
-#include <thrust/execution_policy.h>
-#include <thrust/inner_product.h>
-#include <thrust/for_each.h>
-#include <thrust/iterator/counting_iterator.h>
 
 using Vector = std::vector<double>;
 struct Matrix {
@@ -70,80 +66,97 @@ double dot(const Vector& x, const Vector& y) {
     return sum;
 }
 
-template<class Multiply, class Dot>
-int cg(const Vector& b, Vector& x, Multiply apply, Dot product) {
-    Vector r = b, p = b, ap(b.size());
-    const int n = static_cast<int>(b.size());
-    double rr = product(r, r);
-    const double stop = rr * 1e-18;
-    int iteration = 0;
-    for (; iteration < 10000 && rr > stop; ++iteration) {
-        apply(p, ap);
-        const double denominator = product(p, ap);
-        if (!(denominator > 0) || !std::isfinite(denominator)) break;
-        const double alpha = rr / denominator;
-        for (int i = 0; i < n; ++i) {
-            x[i] += alpha * p[i];
-            r[i] -= alpha * ap[i];
-        }
-        const double next = product(r, r);
-        const double beta = next / rr;
-        rr = next;
-        for (int i = 0; i < n; ++i) p[i] = r[i] + beta * p[i];
-    }
-    return iteration;
-}
 
 void cuda_check(cudaError_t error) {
     if (error != cudaSuccess) throw std::runtime_error(cudaGetErrorString(error));
 }
-__global__ void sparse_product(int n, const int* offsets, const int* columns,
-                               const double* values, const double* p, double* ap) {
-    const int row = blockIdx.x * blockDim.x + threadIdx.x;
-    if (row >= n) return;
-    double sum = 0;
-    for (int j = offsets[row]; j < offsets[row + 1]; ++j) sum += values[j] * p[columns[j]];
-    ap[row] = sum;
-}
-struct Update {
-    double *x, *r;
-    const double *p, *ap;
-    double alpha;
-    __device__ void operator()(int i) const {
-        x[i] += alpha * p[i];
-        r[i] -= alpha * ap[i];
+__global__ void matVecKernel(const int* offsets, const int* columns, const double* values, const double* x, double* y) {
+    extern __shared__ double cache[];
+    const int row = blockIdx.x;
+    const int tid = threadIdx.x;
+
+    double sum = 0.0;
+    for (int j = offsets[row] + tid; j < offsets[row + 1]; j += blockDim.x) {
+        sum += values[j] * x[columns[j]];
     }
-};
-struct Direction {
-    double* p;
-    const double* r;
-    double beta;
-    __device__ void operator()(int i) const { p[i] = r[i] + beta * p[i]; }
-};
+    cache[tid] = sum;
+    __syncthreads();
+
+    for (int s = blockDim.x / 2; s > 0; s >>= 1) {  // reduction in shared memory
+        if (tid < s) cache[tid] += cache[tid + s];
+        __syncthreads();
+    }
+    if (tid == 0) y[row] = cache[0];
+}
+
+// result += a . b : each block reduces its part, then adds to the global result.
+__global__ void dotKernel(const double* a, const double* b, double* result, int n) {
+    extern __shared__ double cache[];
+    const int tid = threadIdx.x;
+
+    double sum = 0.0;
+    for (int i = blockIdx.x * blockDim.x + tid; i < n; i += gridDim.x * blockDim.x) {
+        sum += a[i] * b[i];
+    }
+    cache[tid] = sum;
+    __syncthreads();
+
+    for (int s = blockDim.x / 2; s > 0; s >>= 1) {
+        if (tid < s) cache[tid] += cache[tid + s];
+        __syncthreads();
+    }
+    if (tid == 0) atomicAdd(result, cache[0]);
+}
+
+// y = y + alpha * x   (used for x += alpha*p and r -= alpha*Ap)
+__global__ void axpyKernel(double alpha, const double* x, double* y, int n) {
+    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i < n) y[i] += alpha * x[i];
+}
+
+// p = r + beta * p
+__global__ void updateDirectionKernel(const double* r, double* p, double beta, int n) {
+    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i < n) p[i] = r[i] + beta * p[i];
+}
+
+// host helpers
+
+int blocksFor(int n, int block) { return (n - 1) / block + 1; }
+
+// Dot product on GPU, the scalar result is returned to the host.
+double gpuDot(const double* d_a, const double* d_b, double* d_tmp, int n, int block) {
+    double result = 0.0;
+    cuda_check(cudaMemset(d_tmp, 0, sizeof(double)));
+    dotKernel<<<blocksFor(n, block), block, block * sizeof(double)>>> (d_a, d_b, d_tmp, n);
+    cuda_check(cudaGetLastError());
+    cuda_check(cudaMemcpy(&result, d_tmp, sizeof(double), cudaMemcpyDeviceToHost));
+    return result;
+}
+
 template<class V> auto ptr(V& values) { return thrust::raw_pointer_cast(values.data()); }
 struct Gpu {
     thrust::device_vector<int> offsets, columns;
-    thrust::device_vector<double> values, b, x, r, p, ap;
+    thrust::device_vector<double> values, b, x, r, p, ap, reduction;
     explicit Gpu(const Matrix& a)
         : offsets(a.offsets.begin(), a.offsets.end()), columns(a.columns.begin(), a.columns.end()),
           values(a.values.begin(), a.values.end()), b(a.rhs.begin(), a.rhs.end()),
-          x(b.size()), r(b), p(b), ap(b.size()) {}
+          x(b.size()), r(b), p(b), ap(b.size()), reduction(1) {}
     int solve(int block) {
         const int n = static_cast<int>(b.size());
-        const auto first = thrust::make_counting_iterator(0);
-        double rr = thrust::inner_product(r.begin(), r.end(), r.begin(), 0.0);
+        double rr = gpuDot(ptr(r), ptr(r), ptr(reduction), n, block);
         const double stop = rr * 1e-18;
         int iteration = 0;
         for (; iteration < 10000 && rr > stop; ++iteration) {
-            sparse_product<<<(n - 1) / block + 1, block>>>(n, ptr(offsets), ptr(columns),
-                                                          ptr(values), ptr(p), ptr(ap));
+            matVecKernel<<<n, block, block * sizeof(double)>>>(ptr(offsets), ptr(columns), ptr(values), ptr(p), ptr(ap));
             cuda_check(cudaGetLastError());
-            const double denominator = thrust::inner_product(p.begin(), p.end(), ap.begin(), 0.0);
+            const double denominator = gpuDot(ptr(p), ptr(ap), ptr(reduction), n, block);
             if (!(denominator > 0) || !std::isfinite(denominator)) break;
-            thrust::for_each(thrust::device, first, first + n,
-                             Update{ptr(x), ptr(r), ptr(p), ptr(ap), rr / denominator});
-            const double next = thrust::inner_product(r.begin(), r.end(), r.begin(), 0.0);
-            thrust::for_each(thrust::device, first, first + n, Direction{ptr(p), ptr(r), next / rr});
+            axpyKernel<<<blocksFor(n, block), block>>>(rr / denominator, ptr(p), ptr(x), n);
+            axpyKernel<<<blocksFor(n, block), block>>>(-rr / denominator, ptr(ap), ptr(r), n);
+            const double next = gpuDot(ptr(r), ptr(r), ptr(reduction), n, block);
+            if (!std::isfinite(next) || next <= stop) { ++iteration; break; }
+            updateDirectionKernel<<<blocksFor(n, block), block>>>(ptr(r), ptr(p), next / rr, n);
             rr = next;
         }
         cuda_check(cudaDeviceSynchronize());
@@ -164,7 +177,7 @@ int main(int argc, char** argv) {
         cudaDeviceProp properties{};
         cuda_check(cudaGetDevice(&device));
         cuda_check(cudaGetDeviceProperties(&properties, device));
-        if (block < 1 || block > properties.maxThreadsPerBlock || block > properties.maxThreadsDim[0])
+        if (block < 1 || (block & (block - 1)) != 0 || block > properties.maxThreadsPerBlock || block > properties.maxThreadsDim[0])
             throw std::runtime_error("Invalid CUDA block size for this GPU");
         Gpu gpu(a);
         cuda_check(cudaDeviceSynchronize());

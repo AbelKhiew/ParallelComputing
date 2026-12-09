@@ -64,28 +64,45 @@ double dot(const Vector& x, const Vector& y) {
     return sum;
 }
 
-template<class Multiply, class Dot>
-int cg(const Vector& b, Vector& x, Multiply apply, Dot product) {
-    Vector r = b, p = b, ap(b.size());
-    const int n = static_cast<int>(b.size());
-    double rr = product(r, r);
-    const double stop = rr * 1e-18;
-    int iteration = 0;
-    for (; iteration < 10000 && rr > stop; ++iteration) {
-        apply(p, ap);
-        const double denominator = product(p, ap);
-        if (!(denominator > 0) || !std::isfinite(denominator)) break;
-        const double alpha = rr / denominator;
-        for (int i = 0; i < n; ++i) {
-            x[i] += alpha * p[i];
-            r[i] -= alpha * ap[i];
+template <typename MatVec, typename Dot>
+int solveFromZero(const Vector& b, Vector& x, MatVec multiplyVector, Dot dot) {
+    constexpr int maxIterations = 10000;
+    Vector product(b.size());
+    // The zero initial solution gives r = b without communication or a matrix-vector multiply.
+    Vector residual = b;
+    Vector direction = residual;
+    double squaredResidual = dot(residual, residual);
+    const double target = squaredResidual * 1e-18;
+    int iterations = 0;
+
+    while (iterations < maxIterations && squaredResidual > target) {
+        multiplyVector(direction, product);
+        const double curvature = dot(direction, product);
+        if (!(curvature > 0.0) || !std::isfinite(curvature)) {
+            break;
         }
-        const double next = product(r, r);
-        const double beta = next / rr;
-        rr = next;
-        for (int i = 0; i < n; ++i) p[i] = r[i] + beta * p[i];
+
+        const double alpha = squaredResidual / curvature;
+        for (std::size_t i = 0; i < x.size(); ++i) {
+            x[i] += alpha * direction[i];
+            residual[i] -= alpha * product[i];
+        }
+        ++iterations;
+
+        const double nextSquaredResidual = dot(residual, residual);
+        if (!std::isfinite(nextSquaredResidual)) {
+            break;
+        }
+        if (nextSquaredResidual <= target) {
+            break;
+        }
+        const double beta = nextSquaredResidual / squaredResidual;
+        for (std::size_t i = 0; i < direction.size(); ++i) {
+            direction[i] = residual[i] + beta * direction[i];
+        }
+        squaredResidual = nextSquaredResidual;
     }
-    return iteration;
+    return iterations;
 }
 
 
@@ -144,7 +161,7 @@ int main(int argc, char** argv) {
         MPI_Barrier(MPI_COMM_WORLD);
         const double start = MPI_Wtime();
         if (!master) {
-            iterations = cg(local.rhs, x, [&](const Vector& p, Vector& out) {
+            iterations = solveFromZero(local.rhs, x, [&](const Vector& p, Vector& out) {
                 MPI_Allgatherv(p.empty() ? &empty : p.data(), count, MPI_DOUBLE, full.data(),
                                counts.data(), starts.data(), MPI_DOUBLE, MPI_COMM_WORLD);
                 multiply(local, full, out);
@@ -155,7 +172,7 @@ int main(int argc, char** argv) {
                 return sum;
             });
         } else if (rank == 0) {
-            iterations = cg(a.rhs, x, [&](const Vector& p, Vector& out) {
+            iterations = solveFromZero(a.rhs, x, [&](const Vector& p, Vector& out) {
                 int job = 1;
                 MPI_Bcast(&job, 1, MPI_INT, 0, MPI_COMM_WORLD);
                 std::copy(p.begin(), p.end(), full.begin());

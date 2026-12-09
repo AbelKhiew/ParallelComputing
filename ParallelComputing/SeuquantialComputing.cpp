@@ -63,28 +63,52 @@ double dot(const Vector& x, const Vector& y) {
     return sum;
 }
 
-template<class Multiply, class Dot>
-int cg(const Vector& b, Vector& x, Multiply apply, Dot product) {
-    Vector r = b, p = b, ap(b.size());
-    const int n = static_cast<int>(b.size());
-    double rr = product(r, r);
-    const double stop = rr * 1e-18;
-    int iteration = 0;
-    for (; iteration < 10000 && rr > stop; ++iteration) {
-        apply(p, ap);
-        const double denominator = product(p, ap);
-        if (!(denominator > 0) || !std::isfinite(denominator)) break;
-        const double alpha = rr / denominator;
-        for (int i = 0; i < n; ++i) {
-            x[i] += alpha * p[i];
-            r[i] -= alpha * ap[i];
+bool conjugateGradientFromZero(const Matrix& A, const Vector& b, Vector& x,
+    double tolerance, int maxIterations, int& iterations) {
+    // The zero initial solution gives r = b without a matrix-vector multiply.
+    Vector r = b;
+
+    Vector p = r;
+    double rr = dot(r, r);
+    const double toleranceSquared = tolerance * tolerance;
+    Vector Ap(b.size());
+    iterations = 0;
+
+    while (iterations < maxIterations && rr > toleranceSquared) {
+        multiply(A, p, Ap);
+        const double pAp = dot(p, Ap);
+
+        if (!(pAp > 0.0) || !std::isfinite(pAp)) {
+            return false;
         }
-        const double next = product(r, r);
-        const double beta = next / rr;
-        rr = next;
-        for (int i = 0; i < n; ++i) p[i] = r[i] + beta * p[i];
+
+        const double alpha = rr / pAp;
+
+        for (std::size_t i = 0; i < x.size(); ++i) {
+            x[i] += alpha * p[i];
+            r[i] -= alpha * Ap[i];
+        }
+        ++iterations;
+
+        const double nextRR = dot(r, r);
+
+        if (!std::isfinite(nextRR)) {
+            return false;
+        }
+        if (nextRR <= toleranceSquared) {
+            return true;
+        }
+
+        const double beta = nextRR / rr;
+
+        for (std::size_t i = 0; i < p.size(); ++i) {
+            p[i] = r[i] + beta * p[i];
+        }
+
+        rr = nextRR;
     }
-    return iteration;
+
+    return rr <= toleranceSquared;
 }
 
 
@@ -97,7 +121,8 @@ int main(int argc, char** argv) {
         int n = static_cast<int>(a.rhs.size());
         Vector x(n);
         const auto start = std::chrono::steady_clock::now();
-        const int iterations = cg(a.rhs, x, [&](const Vector& p, Vector& out) { multiply(a, p, out); }, dot);
+        int iterations = 0;
+        conjugateGradientFromZero(a, a.rhs, x, 1e-9 * std::sqrt(dot(a.rhs, a.rhs)), 10000, iterations);
         const double elapsed = std::chrono::duration<double, std::milli>(
             std::chrono::steady_clock::now() - start).count();
         int exit_code = 0;
