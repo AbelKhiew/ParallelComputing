@@ -7,6 +7,7 @@
 #include <iomanip>
 #include <iostream>
 #include <numeric>
+#include <stdexcept>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -175,6 +176,9 @@ Problem makeProblem(int datasetId, int rank, int ranks, Model model) {
     }
 
     const int count = partition.counts[rank];
+    if (count < 0) {
+        throw std::logic_error("MPI partition has a negative row count");
+    }
     const int offset = partition.offsets[rank];
     Vector rows(static_cast<std::size_t>(count) * n, 0.0);
     const double diagonal = diagonalFor(datasetId);
