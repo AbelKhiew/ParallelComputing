@@ -1,0 +1,1 @@
+{"dataset": "HB/bcsstk01", "configuration": "cuda-256", "trial": 1, "matrix_file_bytes": 4541, "archive_bytes": 1812, "sha256": "fbc7d883fbb1048ae7e98b12fd5b7c49fa68e0ec070b60f45047db44f63ba984", "rhs": "manufactured-A-times-ones", "passed": false, "error": "[WinError 2] The system cannot find the file specified"}

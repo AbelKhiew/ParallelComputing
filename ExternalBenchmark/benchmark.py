@@ -124,6 +124,12 @@ def run(args):
         plans = [case for case in plans if case[0] in args.only]
         if set(args.only) != {case[0] for case in plans}:
             raise ValueError("Unknown configuration in --only")
+    missing = sorted({part for _, prefix, _ in plans for part in prefix
+                      if not part.isdecimal() and not part.startswith("-")
+                      and (Path(part).is_absolute() and not Path(part).is_file()
+                           or part == "mpiexec" and not shutil.which(part))})
+    if missing:
+        raise SystemExit("Build or install the missing executable(s) before running: " + ", ".join(missing))
     if args.results.exists():
         raise FileExistsError(f"Choose a new results filename to preserve {args.results}")
     with args.results.open("x", encoding="utf-8") as results:
