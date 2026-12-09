@@ -1,0 +1,52 @@
+[
+  {
+    "dataset_index": 1,
+    "dataset": "HB/bcsstk01",
+    "matrix_file_bytes": 4541,
+    "configuration": "sequential",
+    "median_ms": 0.0879,
+    "speedup_vs_sequential": 1.0,
+    "within_model_speedup": null,
+    "within_model_efficiency_pct": null
+  },
+  {
+    "dataset_index": 1,
+    "dataset": "HB/bcsstk01",
+    "matrix_file_bytes": 4541,
+    "configuration": "openmp-4",
+    "median_ms": 1.5795,
+    "speedup_vs_sequential": 0.05565052231718899,
+    "within_model_speedup": null,
+    "within_model_efficiency_pct": null
+  },
+  {
+    "dataset_index": 1,
+    "dataset": "HB/bcsstk01",
+    "matrix_file_bytes": 4541,
+    "configuration": "mpi-spmd-1",
+    "median_ms": 0.22159999935,
+    "speedup_vs_sequential": 0.3966606509829848,
+    "within_model_speedup": 1.0,
+    "within_model_efficiency_pct": 100.0
+  },
+  {
+    "dataset_index": 1,
+    "dataset": "HB/bcsstk01",
+    "matrix_file_bytes": 4541,
+    "configuration": "mpi-spmd-4",
+    "median_ms": 1.58250000095,
+    "speedup_vs_sequential": 0.0555450236633379,
+    "within_model_speedup": 0.14003159508181356,
+    "within_model_efficiency_pct": 3.500789877045339
+  },
+  {
+    "dataset_index": 1,
+    "dataset": "HB/bcsstk01",
+    "matrix_file_bytes": 4541,
+    "configuration": "mpi-master-worker-4",
+    "median_ms": 0.998400035314,
+    "speedup_vs_sequential": 0.08804086227055789,
+    "within_model_speedup": null,
+    "within_model_efficiency_pct": null
+  }
+]
