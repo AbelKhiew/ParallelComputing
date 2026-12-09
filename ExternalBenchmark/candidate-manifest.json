@@ -1,0 +1,702 @@
+[
+  {
+    "id": "Oberwolfach/LFAT5",
+    "source_page": "https://sparse.tamu.edu/Oberwolfach/LFAT5",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Oberwolfach/LFAT5.tar.gz",
+    "catalogue_rows": 14,
+    "catalogue_nonzeros": 46
+  },
+  {
+    "id": "Oberwolfach/LF10",
+    "source_page": "https://sparse.tamu.edu/Oberwolfach/LF10",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Oberwolfach/LF10.tar.gz",
+    "catalogue_rows": 18,
+    "catalogue_nonzeros": 82
+  },
+  {
+    "id": "HB/bcsstm05",
+    "source_page": "https://sparse.tamu.edu/HB/bcsstm05",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/bcsstm05.tar.gz",
+    "catalogue_rows": 153,
+    "catalogue_nonzeros": 153
+  },
+  {
+    "id": "FIDAP/ex5",
+    "source_page": "https://sparse.tamu.edu/FIDAP/ex5",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/FIDAP/ex5.tar.gz",
+    "catalogue_rows": 27,
+    "catalogue_nonzeros": 279
+  },
+  {
+    "id": "Pothen/mesh1em1",
+    "source_page": "https://sparse.tamu.edu/Pothen/mesh1em1",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Pothen/mesh1em1.tar.gz",
+    "catalogue_rows": 48,
+    "catalogue_nonzeros": 306
+  },
+  {
+    "id": "HB/bcsstm06",
+    "source_page": "https://sparse.tamu.edu/HB/bcsstm06",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/bcsstm06.tar.gz",
+    "catalogue_rows": 420,
+    "catalogue_nonzeros": 420
+  },
+  {
+    "id": "HB/nos4",
+    "source_page": "https://sparse.tamu.edu/HB/nos4",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/nos4.tar.gz",
+    "catalogue_rows": 100,
+    "catalogue_nonzeros": 594
+  },
+  {
+    "id": "HB/bcsstm19",
+    "source_page": "https://sparse.tamu.edu/HB/bcsstm19",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/bcsstm19.tar.gz",
+    "catalogue_rows": 817,
+    "catalogue_nonzeros": 817
+  },
+  {
+    "id": "HB/bcsstm08",
+    "source_page": "https://sparse.tamu.edu/HB/bcsstm08",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/bcsstm08.tar.gz",
+    "catalogue_rows": 1074,
+    "catalogue_nonzeros": 1074
+  },
+  {
+    "id": "Pothen/mesh3e1",
+    "source_page": "https://sparse.tamu.edu/Pothen/mesh3e1",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Pothen/mesh3e1.tar.gz",
+    "catalogue_rows": 289,
+    "catalogue_nonzeros": 1377
+  },
+  {
+    "id": "HB/494_bus",
+    "source_page": "https://sparse.tamu.edu/HB/494_bus",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/494_bus.tar.gz",
+    "catalogue_rows": 494,
+    "catalogue_nonzeros": 1666
+  },
+  {
+    "id": "Pothen/mesh2e1",
+    "source_page": "https://sparse.tamu.edu/Pothen/mesh2e1",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Pothen/mesh2e1.tar.gz",
+    "catalogue_rows": 306,
+    "catalogue_nonzeros": 2018
+  },
+  {
+    "id": "JGD_Trefethen/Trefethen_150",
+    "source_page": "https://sparse.tamu.edu/JGD_Trefethen/Trefethen_150",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/JGD_Trefethen/Trefethen_150.tar.gz",
+    "catalogue_rows": 150,
+    "catalogue_nonzeros": 2040
+  },
+  {
+    "id": "HB/lund_b",
+    "source_page": "https://sparse.tamu.edu/HB/lund_b",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/lund_b.tar.gz",
+    "catalogue_rows": 147,
+    "catalogue_nonzeros": 2441
+  },
+  {
+    "id": "HB/662_bus",
+    "source_page": "https://sparse.tamu.edu/HB/662_bus",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/662_bus.tar.gz",
+    "catalogue_rows": 662,
+    "catalogue_nonzeros": 2474
+  },
+  {
+    "id": "HB/bcsstm23",
+    "source_page": "https://sparse.tamu.edu/HB/bcsstm23",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/bcsstm23.tar.gz",
+    "catalogue_rows": 3134,
+    "catalogue_nonzeros": 3134
+  },
+  {
+    "id": "JGD_BIBD/bibd_81_2",
+    "source_page": "https://sparse.tamu.edu/JGD_BIBD/bibd_81_2",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/JGD_BIBD/bibd_81_2.tar.gz",
+    "catalogue_rows": 3240,
+    "catalogue_nonzeros": 3240
+  },
+  {
+    "id": "HB/nos6",
+    "source_page": "https://sparse.tamu.edu/HB/nos6",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/nos6.tar.gz",
+    "catalogue_rows": 675,
+    "catalogue_nonzeros": 3255
+  },
+  {
+    "id": "HB/bcsstk04",
+    "source_page": "https://sparse.tamu.edu/HB/bcsstk04",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/bcsstk04.tar.gz",
+    "catalogue_rows": 132,
+    "catalogue_nonzeros": 3648
+  },
+  {
+    "id": "HB/nos2",
+    "source_page": "https://sparse.tamu.edu/HB/nos2",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/nos2.tar.gz",
+    "catalogue_rows": 957,
+    "catalogue_nonzeros": 4137
+  },
+  {
+    "id": "HB/bcsstk02",
+    "source_page": "https://sparse.tamu.edu/HB/bcsstk02",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/bcsstk02.tar.gz",
+    "catalogue_rows": 66,
+    "catalogue_nonzeros": 4356
+  },
+  {
+    "id": "HB/nos5",
+    "source_page": "https://sparse.tamu.edu/HB/nos5",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/nos5.tar.gz",
+    "catalogue_rows": 468,
+    "catalogue_nonzeros": 5172
+  },
+  {
+    "id": "HB/bcsstk19",
+    "source_page": "https://sparse.tamu.edu/HB/bcsstk19",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/bcsstk19.tar.gz",
+    "catalogue_rows": 817,
+    "catalogue_nonzeros": 6853
+  },
+  {
+    "id": "HB/gr_30_30",
+    "source_page": "https://sparse.tamu.edu/HB/gr_30_30",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/gr_30_30.tar.gz",
+    "catalogue_rows": 900,
+    "catalogue_nonzeros": 7744
+  },
+  {
+    "id": "HB/bcsstk07",
+    "source_page": "https://sparse.tamu.edu/HB/bcsstk07",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/bcsstk07.tar.gz",
+    "catalogue_rows": 420,
+    "catalogue_nonzeros": 7860
+  },
+  {
+    "id": "Pajek/Journals",
+    "source_page": "https://sparse.tamu.edu/Pajek/Journals",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Pajek/Journals.tar.gz",
+    "catalogue_rows": 124,
+    "catalogue_nonzeros": 12068
+  },
+  {
+    "id": "HB/bcsstm25",
+    "source_page": "https://sparse.tamu.edu/HB/bcsstm25",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/bcsstm25.tar.gz",
+    "catalogue_rows": 15439,
+    "catalogue_nonzeros": 15439
+  },
+  {
+    "id": "Bai/mhd3200b",
+    "source_page": "https://sparse.tamu.edu/Bai/mhd3200b",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Bai/mhd3200b.tar.gz",
+    "catalogue_rows": 3200,
+    "catalogue_nonzeros": 18316
+  },
+  {
+    "id": "HB/bcsstm12",
+    "source_page": "https://sparse.tamu.edu/HB/bcsstm12",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/bcsstm12.tar.gz",
+    "catalogue_rows": 1473,
+    "catalogue_nonzeros": 19659
+  },
+  {
+    "id": "HB/bcsstk10",
+    "source_page": "https://sparse.tamu.edu/HB/bcsstk10",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/bcsstk10.tar.gz",
+    "catalogue_rows": 1086,
+    "catalogue_nonzeros": 22070
+  },
+  {
+    "id": "Boeing/msc01050",
+    "source_page": "https://sparse.tamu.edu/Boeing/msc01050",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Boeing/msc01050.tar.gz",
+    "catalogue_rows": 1050,
+    "catalogue_nonzeros": 26198
+  },
+  {
+    "id": "HB/bcsstk26",
+    "source_page": "https://sparse.tamu.edu/HB/bcsstk26",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/bcsstk26.tar.gz",
+    "catalogue_rows": 1922,
+    "catalogue_nonzeros": 30336
+  },
+  {
+    "id": "HB/plat1919",
+    "source_page": "https://sparse.tamu.edu/HB/plat1919",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/plat1919.tar.gz",
+    "catalogue_rows": 1919,
+    "catalogue_nonzeros": 32399
+  },
+  {
+    "id": "HB/bcsstk12",
+    "source_page": "https://sparse.tamu.edu/HB/bcsstk12",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/bcsstk12.tar.gz",
+    "catalogue_rows": 1473,
+    "catalogue_nonzeros": 34241
+  },
+  {
+    "id": "JGD_Trefethen/Trefethen_2000",
+    "source_page": "https://sparse.tamu.edu/JGD_Trefethen/Trefethen_2000",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/JGD_Trefethen/Trefethen_2000.tar.gz",
+    "catalogue_rows": 2000,
+    "catalogue_nonzeros": 41906
+  },
+  {
+    "id": "HB/bcsstk23",
+    "source_page": "https://sparse.tamu.edu/HB/bcsstk23",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/bcsstk23.tar.gz",
+    "catalogue_rows": 3134,
+    "catalogue_nonzeros": 45178
+  },
+  {
+    "id": "GHS_indef/bloweybq",
+    "source_page": "https://sparse.tamu.edu/GHS_indef/bloweybq",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/GHS_indef/bloweybq.tar.gz",
+    "catalogue_rows": 10001,
+    "catalogue_nonzeros": 49999
+  },
+  {
+    "id": "HB/bcsstk27",
+    "source_page": "https://sparse.tamu.edu/HB/bcsstk27",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/bcsstk27.tar.gz",
+    "catalogue_rows": 1224,
+    "catalogue_nonzeros": 56126
+  },
+  {
+    "id": "HB/bcsstk14",
+    "source_page": "https://sparse.tamu.edu/HB/bcsstk14",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/bcsstk14.tar.gz",
+    "catalogue_rows": 1806,
+    "catalogue_nonzeros": 63454
+  },
+  {
+    "id": "FIDAP/ex13",
+    "source_page": "https://sparse.tamu.edu/FIDAP/ex13",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/FIDAP/ex13.tar.gz",
+    "catalogue_rows": 2568,
+    "catalogue_nonzeros": 75628
+  },
+  {
+    "id": "HB/bcsstk13",
+    "source_page": "https://sparse.tamu.edu/HB/bcsstk13",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/bcsstk13.tar.gz",
+    "catalogue_rows": 2003,
+    "catalogue_nonzeros": 83883
+  },
+  {
+    "id": "Norris/fv2",
+    "source_page": "https://sparse.tamu.edu/Norris/fv2",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Norris/fv2.tar.gz",
+    "catalogue_rows": 9801,
+    "catalogue_nonzeros": 87025
+  },
+  {
+    "id": "FIDAP/ex15",
+    "source_page": "https://sparse.tamu.edu/FIDAP/ex15",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/FIDAP/ex15.tar.gz",
+    "catalogue_rows": 6867,
+    "catalogue_nonzeros": 98671
+  },
+  {
+    "id": "Oberwolfach/LF10000",
+    "source_page": "https://sparse.tamu.edu/Oberwolfach/LF10000",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Oberwolfach/LF10000.tar.gz",
+    "catalogue_rows": 19998,
+    "catalogue_nonzeros": 99982
+  },
+  {
+    "id": "Boeing/crystm01",
+    "source_page": "https://sparse.tamu.edu/Boeing/crystm01",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Boeing/crystm01.tar.gz",
+    "catalogue_rows": 4875,
+    "catalogue_nonzeros": 105339
+  },
+  {
+    "id": "Okunbor/aft01",
+    "source_page": "https://sparse.tamu.edu/Okunbor/aft01",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Okunbor/aft01.tar.gz",
+    "catalogue_rows": 8205,
+    "catalogue_nonzeros": 125567
+  },
+  {
+    "id": "Pothen/bodyy6",
+    "source_page": "https://sparse.tamu.edu/Pothen/bodyy6",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Pothen/bodyy6.tar.gz",
+    "catalogue_rows": 19366,
+    "catalogue_nonzeros": 134208
+  },
+  {
+    "id": "HB/bcsstk18",
+    "source_page": "https://sparse.tamu.edu/HB/bcsstk18",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/bcsstk18.tar.gz",
+    "catalogue_rows": 11948,
+    "catalogue_nonzeros": 149090
+  },
+  {
+    "id": "MathWorks/Muu",
+    "source_page": "https://sparse.tamu.edu/MathWorks/Muu",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/MathWorks/Muu.tar.gz",
+    "catalogue_rows": 7102,
+    "catalogue_nonzeros": 170134
+  },
+  {
+    "id": "Oberwolfach/t2dah_e",
+    "source_page": "https://sparse.tamu.edu/Oberwolfach/t2dah_e",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Oberwolfach/t2dah_e.tar.gz",
+    "catalogue_rows": 11445,
+    "catalogue_nonzeros": 176117
+  },
+  {
+    "id": "GHS_psdef/jnlbrng1",
+    "source_page": "https://sparse.tamu.edu/GHS_psdef/jnlbrng1",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/GHS_psdef/jnlbrng1.tar.gz",
+    "catalogue_rows": 40000,
+    "catalogue_nonzeros": 199200
+  },
+  {
+    "id": "Cylshell/s3rmt3m3",
+    "source_page": "https://sparse.tamu.edu/Cylshell/s3rmt3m3",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Cylshell/s3rmt3m3.tar.gz",
+    "catalogue_rows": 5357,
+    "catalogue_nonzeros": 207123
+  },
+  {
+    "id": "Cylshell/s3rmt3m1",
+    "source_page": "https://sparse.tamu.edu/Cylshell/s3rmt3m1",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Cylshell/s3rmt3m1.tar.gz",
+    "catalogue_rows": 5489,
+    "catalogue_nonzeros": 217669
+  },
+  {
+    "id": "HB/bcsstk25",
+    "source_page": "https://sparse.tamu.edu/HB/bcsstk25",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/bcsstk25.tar.gz",
+    "catalogue_rows": 15439,
+    "catalogue_nonzeros": 252241
+  },
+  {
+    "id": "Cylshell/s1rmq4m1",
+    "source_page": "https://sparse.tamu.edu/Cylshell/s1rmq4m1",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Cylshell/s1rmq4m1.tar.gz",
+    "catalogue_rows": 5489,
+    "catalogue_nonzeros": 262411
+  },
+  {
+    "id": "HB/bcsstk16",
+    "source_page": "https://sparse.tamu.edu/HB/bcsstk16",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/HB/bcsstk16.tar.gz",
+    "catalogue_rows": 4884,
+    "catalogue_nonzeros": 290378
+  },
+  {
+    "id": "MaxPlanck/shallow_water1",
+    "source_page": "https://sparse.tamu.edu/MaxPlanck/shallow_water1",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/MaxPlanck/shallow_water1.tar.gz",
+    "catalogue_rows": 81920,
+    "catalogue_nonzeros": 327680
+  },
+  {
+    "id": "MathWorks/Kuu",
+    "source_page": "https://sparse.tamu.edu/MathWorks/Kuu",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/MathWorks/Kuu.tar.gz",
+    "catalogue_rows": 7102,
+    "catalogue_nonzeros": 340200
+  },
+  {
+    "id": "Boeing/bcsstk38",
+    "source_page": "https://sparse.tamu.edu/Boeing/bcsstk38",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Boeing/bcsstk38.tar.gz",
+    "catalogue_rows": 8032,
+    "catalogue_nonzeros": 355460
+  },
+  {
+    "id": "GHS_psdef/wathen100",
+    "source_page": "https://sparse.tamu.edu/GHS_psdef/wathen100",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/GHS_psdef/wathen100.tar.gz",
+    "catalogue_rows": 30401,
+    "catalogue_nonzeros": 471601
+  },
+  {
+    "id": "GHS_psdef/gridgena",
+    "source_page": "https://sparse.tamu.edu/GHS_psdef/gridgena",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/GHS_psdef/gridgena.tar.gz",
+    "catalogue_rows": 48962,
+    "catalogue_nonzeros": 512084
+  },
+  {
+    "id": "JGD_Trefethen/Trefethen_20000",
+    "source_page": "https://sparse.tamu.edu/JGD_Trefethen/Trefethen_20000",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/JGD_Trefethen/Trefethen_20000.tar.gz",
+    "catalogue_rows": 20000,
+    "catalogue_nonzeros": 554466
+  },
+  {
+    "id": "Schmid/thermal1",
+    "source_page": "https://sparse.tamu.edu/Schmid/thermal1",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Schmid/thermal1.tar.gz",
+    "catalogue_rows": 82654,
+    "catalogue_nonzeros": 574458
+  },
+  {
+    "id": "TKK/cbuckle",
+    "source_page": "https://sparse.tamu.edu/TKK/cbuckle",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/TKK/cbuckle.tar.gz",
+    "catalogue_rows": 13681,
+    "catalogue_nonzeros": 676515
+  },
+  {
+    "id": "Botonakis/thermomech_TK",
+    "source_page": "https://sparse.tamu.edu/Botonakis/thermomech_TK",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Botonakis/thermomech_TK.tar.gz",
+    "catalogue_rows": 102158,
+    "catalogue_nonzeros": 711558
+  },
+  {
+    "id": "AMD/G2_circuit",
+    "source_page": "https://sparse.tamu.edu/AMD/G2_circuit",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/AMD/G2_circuit.tar.gz",
+    "catalogue_rows": 150102,
+    "catalogue_nonzeros": 726674
+  },
+  {
+    "id": "FlowIPM22/uni_chimera_i2",
+    "source_page": "https://sparse.tamu.edu/FlowIPM22/uni_chimera_i2",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/FlowIPM22/uni_chimera_i2.tar.gz",
+    "catalogue_rows": 100000,
+    "catalogue_nonzeros": 797974
+  },
+  {
+    "id": "Oberwolfach/gyro",
+    "source_page": "https://sparse.tamu.edu/Oberwolfach/gyro",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Oberwolfach/gyro.tar.gz",
+    "catalogue_rows": 17361,
+    "catalogue_nonzeros": 1021159
+  },
+  {
+    "id": "FlowIPM22/Spielman_k100",
+    "source_page": "https://sparse.tamu.edu/FlowIPM22/Spielman_k100",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/FlowIPM22/Spielman_k100.tar.gz",
+    "catalogue_rows": 338402,
+    "catalogue_nonzeros": 1025404
+  },
+  {
+    "id": "Boeing/msc23052",
+    "source_page": "https://sparse.tamu.edu/Boeing/msc23052",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Boeing/msc23052.tar.gz",
+    "catalogue_rows": 23052,
+    "catalogue_nonzeros": 1142686
+  },
+  {
+    "id": "Castrillon/denormal",
+    "source_page": "https://sparse.tamu.edu/Castrillon/denormal",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Castrillon/denormal.tar.gz",
+    "catalogue_rows": 89400,
+    "catalogue_nonzeros": 1156224
+  },
+  {
+    "id": "Botonakis/thermomech_dM",
+    "source_page": "https://sparse.tamu.edu/Botonakis/thermomech_dM",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Botonakis/thermomech_dM.tar.gz",
+    "catalogue_rows": 204316,
+    "catalogue_nonzeros": 1423116
+  },
+  {
+    "id": "Cunningham/qa8fm",
+    "source_page": "https://sparse.tamu.edu/Cunningham/qa8fm",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Cunningham/qa8fm.tar.gz",
+    "catalogue_rows": 66127,
+    "catalogue_nonzeros": 1660579
+  },
+  {
+    "id": "GHS_psdef/oilpan",
+    "source_page": "https://sparse.tamu.edu/GHS_psdef/oilpan",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/GHS_psdef/oilpan.tar.gz",
+    "catalogue_rows": 73752,
+    "catalogue_nonzeros": 2148558
+  },
+  {
+    "id": "Nasa/nasasrb",
+    "source_page": "https://sparse.tamu.edu/Nasa/nasasrb",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Nasa/nasasrb.tar.gz",
+    "catalogue_rows": 54870,
+    "catalogue_nonzeros": 2677324
+  },
+  {
+    "id": "ND/nd3k",
+    "source_page": "https://sparse.tamu.edu/ND/nd3k",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/ND/nd3k.tar.gz",
+    "catalogue_rows": 9000,
+    "catalogue_nonzeros": 3279690
+  },
+  {
+    "id": "DNVS/shipsec1",
+    "source_page": "https://sparse.tamu.edu/DNVS/shipsec1",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/DNVS/shipsec1.tar.gz",
+    "catalogue_rows": 140874,
+    "catalogue_nonzeros": 3568176
+  },
+  {
+    "id": "GHS_psdef/s3dkt3m2",
+    "source_page": "https://sparse.tamu.edu/GHS_psdef/s3dkt3m2",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/GHS_psdef/s3dkt3m2.tar.gz",
+    "catalogue_rows": 90449,
+    "catalogue_nonzeros": 3686223
+  },
+  {
+    "id": "DNVS/ship_003",
+    "source_page": "https://sparse.tamu.edu/DNVS/ship_003",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/DNVS/ship_003.tar.gz",
+    "catalogue_rows": 121728,
+    "catalogue_nonzeros": 3777036
+  },
+  {
+    "id": "Um/offshore",
+    "source_page": "https://sparse.tamu.edu/Um/offshore",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Um/offshore.tar.gz",
+    "catalogue_rows": 259789,
+    "catalogue_nonzeros": 4242673
+  },
+  {
+    "id": "GHS_psdef/s3dkq4m2",
+    "source_page": "https://sparse.tamu.edu/GHS_psdef/s3dkq4m2",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/GHS_psdef/s3dkq4m2.tar.gz",
+    "catalogue_rows": 90449,
+    "catalogue_nonzeros": 4427725
+  },
+  {
+    "id": "DNVS/shipsec5",
+    "source_page": "https://sparse.tamu.edu/DNVS/shipsec5",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/DNVS/shipsec5.tar.gz",
+    "catalogue_rows": 179860,
+    "catalogue_nonzeros": 4598604
+  },
+  {
+    "id": "CEMW/tmt_sym",
+    "source_page": "https://sparse.tamu.edu/CEMW/tmt_sym",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/CEMW/tmt_sym.tar.gz",
+    "catalogue_rows": 726713,
+    "catalogue_nonzeros": 5080961
+  },
+  {
+    "id": "Williams/consph",
+    "source_page": "https://sparse.tamu.edu/Williams/consph",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Williams/consph.tar.gz",
+    "catalogue_rows": 83334,
+    "catalogue_nonzeros": 6010480
+  },
+  {
+    "id": "GHS_psdef/bmw7st_1",
+    "source_page": "https://sparse.tamu.edu/GHS_psdef/bmw7st_1",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/GHS_psdef/bmw7st_1.tar.gz",
+    "catalogue_rows": 141347,
+    "catalogue_nonzeros": 7318399
+  },
+  {
+    "id": "DNVS/x104",
+    "source_page": "https://sparse.tamu.edu/DNVS/x104",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/DNVS/x104.tar.gz",
+    "catalogue_rows": 108384,
+    "catalogue_nonzeros": 8713602
+  },
+  {
+    "id": "GHS_psdef/hood",
+    "source_page": "https://sparse.tamu.edu/GHS_psdef/hood",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/GHS_psdef/hood.tar.gz",
+    "catalogue_rows": 220542,
+    "catalogue_nonzeros": 9895422
+  },
+  {
+    "id": "Boeing/pwtk",
+    "source_page": "https://sparse.tamu.edu/Boeing/pwtk",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Boeing/pwtk.tar.gz",
+    "catalogue_rows": 217918,
+    "catalogue_nonzeros": 11524432
+  },
+  {
+    "id": "GHS_psdef/crankseg_2",
+    "source_page": "https://sparse.tamu.edu/GHS_psdef/crankseg_2",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/GHS_psdef/crankseg_2.tar.gz",
+    "catalogue_rows": 63838,
+    "catalogue_nonzeros": 14148858
+  },
+  {
+    "id": "Schenk_AFE/af_0_k101",
+    "source_page": "https://sparse.tamu.edu/Schenk_AFE/af_0_k101",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Schenk_AFE/af_0_k101.tar.gz",
+    "catalogue_rows": 503625,
+    "catalogue_nonzeros": 17550675
+  },
+  {
+    "id": "Schenk_AFE/af_3_k101",
+    "source_page": "https://sparse.tamu.edu/Schenk_AFE/af_3_k101",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Schenk_AFE/af_3_k101.tar.gz",
+    "catalogue_rows": 503625,
+    "catalogue_nonzeros": 17550675
+  },
+  {
+    "id": "Schenk_AFE/af_5_k101",
+    "source_page": "https://sparse.tamu.edu/Schenk_AFE/af_5_k101",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Schenk_AFE/af_5_k101.tar.gz",
+    "catalogue_rows": 503625,
+    "catalogue_nonzeros": 17550675
+  },
+  {
+    "id": "Schenk_AFE/af_shell4",
+    "source_page": "https://sparse.tamu.edu/Schenk_AFE/af_shell4",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Schenk_AFE/af_shell4.tar.gz",
+    "catalogue_rows": 504855,
+    "catalogue_nonzeros": 17562051
+  },
+  {
+    "id": "INPRO/msdoor",
+    "source_page": "https://sparse.tamu.edu/INPRO/msdoor",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/INPRO/msdoor.tar.gz",
+    "catalogue_rows": 415863,
+    "catalogue_nonzeros": 19173163
+  },
+  {
+    "id": "Janna/StocF-1465",
+    "source_page": "https://sparse.tamu.edu/Janna/StocF-1465",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Janna/StocF-1465.tar.gz",
+    "catalogue_rows": 1465137,
+    "catalogue_nonzeros": 21005389
+  },
+  {
+    "id": "GHS_psdef/inline_1",
+    "source_page": "https://sparse.tamu.edu/GHS_psdef/inline_1",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/GHS_psdef/inline_1.tar.gz",
+    "catalogue_rows": 503712,
+    "catalogue_nonzeros": 36816170
+  },
+  {
+    "id": "Janna/Emilia_923",
+    "source_page": "https://sparse.tamu.edu/Janna/Emilia_923",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Janna/Emilia_923.tar.gz",
+    "catalogue_rows": 923136,
+    "catalogue_nonzeros": 40373538
+  },
+  {
+    "id": "GHS_psdef/ldoor",
+    "source_page": "https://sparse.tamu.edu/GHS_psdef/ldoor",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/GHS_psdef/ldoor.tar.gz",
+    "catalogue_rows": 952203,
+    "catalogue_nonzeros": 42493817
+  },
+  {
+    "id": "Janna/Geo_1438",
+    "source_page": "https://sparse.tamu.edu/Janna/Geo_1438",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/Janna/Geo_1438.tar.gz",
+    "catalogue_rows": 1437960,
+    "catalogue_nonzeros": 60236322
+  },
+  {
+    "id": "GHS_psdef/audikw_1",
+    "source_page": "https://sparse.tamu.edu/GHS_psdef/audikw_1",
+    "source_archive": "https://suitesparse-collection-website.herokuapp.com/MM/GHS_psdef/audikw_1.tar.gz",
+    "catalogue_rows": 943695,
+    "catalogue_nonzeros": 77651847
+  }
+]

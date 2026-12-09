@@ -1,196 +1,124 @@
+// External Matrix Market benchmark. The Python runner passes one CGR1 input file.
 #include <algorithm>
-#include <charconv>
 #include <chrono>
 #include <cmath>
-#include <cstddef>
+#include <cstdint>
+#include <fstream>
 #include <iomanip>
 #include <iostream>
-#include <string_view>
+#include <limits>
+#include <numeric>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
-constexpr int datasetSizes[] = {6, 12, 64, 128, 256, 512, 1024, 2048, 4096, 8192};
-constexpr int variantsPerSize = 10;
-constexpr int datasetCount = static_cast<int>(sizeof(datasetSizes) / sizeof(datasetSizes[0]))
-    * variantsPerSize;
-
-// Keep this dataset mapping identical in the sequential and MPI programs.
-// Each variant changes the diagonal, preserving symmetry and positive definiteness.
-int matrixSizeFor(int datasetId) {
-    return datasetSizes[(datasetId - 1) / variantsPerSize];
-}
-
-double diagonalFor(int datasetId) {
-    return 4.0 + ((datasetId - 1) % variantsPerSize) / 128.0;
-}
-
-bool parseDatasetId(std::string_view text, int& id) {
-    const auto result = std::from_chars(text.data(), text.data() + text.size(), id);
-    return result.ec == std::errc{} && result.ptr == text.data() + text.size()
-        && id >= 1 && id <= datasetCount;
-}
-
 using Vector = std::vector<double>;
-using Matrix = std::vector<Vector>;
+struct Matrix {
+    std::vector<int> offsets, columns;
+    Vector values, rhs;
+};
 
-double dot(const Vector& a, const Vector& b) {
-    double sum = 0.0;
+template<class T>
+void read(std::ifstream& input, std::vector<T>& values, int count) {
+    values.resize(count);
+    if (!input.read(reinterpret_cast<char*>(values.data()), sizeof(T) * values.size()))
+        throw std::runtime_error("Incomplete benchmark input");
+}
 
-    for (std::size_t i = 0; i < a.size(); ++i) {
-        sum += a[i] * b[i];
+Matrix load(const char* name) {
+    std::ifstream file(name, std::ios::binary);
+    std::vector<int> dimensions;
+    read(file, dimensions, 3);
+    if (dimensions[0] != 0x31524743 || dimensions[1] <= 0 ||
+        dimensions[1] == std::numeric_limits<int>::max() || dimensions[2] <= 0)
+        throw std::runtime_error("Invalid CGR1 input");
+    Matrix matrix;
+    const int n = dimensions[1], nnz = dimensions[2];
+    read(file, matrix.offsets, n + 1);
+    read(file, matrix.columns, nnz);
+    read(file, matrix.values, nnz);
+    read(file, matrix.rhs, n);
+    if (matrix.offsets.front() != 0 || matrix.offsets.back() != nnz ||
+        !std::is_sorted(matrix.offsets.begin(), matrix.offsets.end()) ||
+        std::any_of(matrix.columns.begin(), matrix.columns.end(), [n](int j) { return j < 0 || j >= n; }) ||
+        file.peek() != std::ifstream::traits_type::eof())
+        throw std::runtime_error("Invalid CSR structure");
+    return matrix;
+}
+
+void multiply(const Matrix& a, const Vector& x, Vector& y) {
+    const int n = static_cast<int>(y.size());
+    for (int i = 0; i < n; ++i) {
+        double sum = 0;
+        for (int j = a.offsets[i]; j < a.offsets[i + 1]; ++j)
+            sum += a.values[j] * x[a.columns[j]];
+        y[i] = sum;
     }
+}
 
+double dot(const Vector& x, const Vector& y) {
+    double sum = 0;
+    const int n = static_cast<int>(x.size());
+    for (int i = 0; i < n; ++i) sum += x[i] * y[i];
     return sum;
 }
 
-Vector multiply(const Matrix& A, const Vector& x) {
-    Vector result(A.size(), 0.0);
-
-    for (std::size_t i = 0; i < A.size(); ++i) {
-        result[i] = dot(A[i], x);
-    }
-
-    return result;
-}
-
-Matrix makeMatrix(std::size_t n, double diagonal) {
-    Matrix A(n, Vector(n, 0.0));
-
-    // Symmetric positive definite matrix.
-    for (std::size_t i = 0; i < n; ++i) {
-        A[i][i] = diagonal;
-
-        if (i + 1 < n) {
-            A[i][i + 1] = -1.0;
-            A[i + 1][i] = -1.0;
-        }
-    }
-
-    return A;
-}
-
-bool conjugateGradientFromZero(const Matrix& A, const Vector& b, Vector& x,
-    double tolerance, int maxIterations, int& iterations) {
-    // The zero initial solution gives r = b without a matrix-vector multiply.
-    Vector r = b;
-
-    Vector p = r;
-    double rr = dot(r, r);
-    const double toleranceSquared = tolerance * tolerance;
-    iterations = 0;
-
-    while (iterations < maxIterations && rr > toleranceSquared) {
-        const Vector Ap = multiply(A, p);
-        const double pAp = dot(p, Ap);
-
-        if (!(pAp > 0.0) || !std::isfinite(pAp)) {
-            return false;
-        }
-
-        const double alpha = rr / pAp;
-
-        for (std::size_t i = 0; i < x.size(); ++i) {
+template<class Multiply, class Dot>
+int cg(const Vector& b, Vector& x, Multiply apply, Dot product) {
+    Vector r = b, p = b, ap(b.size());
+    const int n = static_cast<int>(b.size());
+    double rr = product(r, r);
+    const double stop = rr * 1e-18;
+    int iteration = 0;
+    for (; iteration < 10000 && rr > stop; ++iteration) {
+        apply(p, ap);
+        const double denominator = product(p, ap);
+        if (!(denominator > 0) || !std::isfinite(denominator)) break;
+        const double alpha = rr / denominator;
+        for (int i = 0; i < n; ++i) {
             x[i] += alpha * p[i];
-            r[i] -= alpha * Ap[i];
+            r[i] -= alpha * ap[i];
         }
-        ++iterations;
-
-        const double nextRR = dot(r, r);
-
-        if (!std::isfinite(nextRR)) {
-            return false;
-        }
-        if (nextRR <= toleranceSquared) {
-            return true;
-        }
-
-        const double beta = nextRR / rr;
-
-        for (std::size_t i = 0; i < p.size(); ++i) {
-            p[i] = r[i] + beta * p[i];
-        }
-
-        rr = nextRR;
+        const double next = product(r, r);
+        const double beta = next / rr;
+        rr = next;
+        for (int i = 0; i < n; ++i) p[i] = r[i] + beta * p[i];
     }
-
-    return rr <= toleranceSquared;
+    return iteration;
 }
 
-int runSequential(std::size_t n, int datasetId = 0) {
-    constexpr double tolerance = 1e-10;
-    constexpr int maxIterations = 100;
-    const Matrix A = makeMatrix(n, datasetId ? diagonalFor(datasetId) : 4.0);
-
-    // Set the known solution to [1, 1, ..., 1] and calculate b = A * expected.
-    const Vector expected(n, 1.0);
-    const Vector b = multiply(A, expected);
-    Vector x(n, 0.0);
-
-    int iterations = 0;
-
-    const auto start = std::chrono::steady_clock::now();
-    const bool converged =
-        conjugateGradientFromZero(A, b, x, tolerance, maxIterations, iterations);
-    const auto end = std::chrono::steady_clock::now();
-
-    const std::chrono::duration<double, std::milli> elapsed = end - start;
-
-    // Check the computed solution after timing the solver.
-    Vector residual = multiply(A, x);
-    double maxError = 0.0;
-
-    for (std::size_t i = 0; i < n; ++i) {
-        residual[i] = b[i] - residual[i];
-        maxError = std::max(maxError, std::abs(x[i] - expected[i]));
-    }
-
-    const double residualNorm = std::sqrt(dot(residual, residual));
-    if (datasetId) {
-        const bool passed = converged && residualNorm <= tolerance && maxError <= tolerance;
-        std::cout << std::defaultfloat << std::setprecision(8)
-                  << "Dataset " << datasetId << " | " << n << " x " << n
-                  << " | Matrix bytes: " << n * n * sizeof(double)
-                  << " | Solve: " << elapsed.count() << " ms"
-                  << " | Iterations: " << iterations << " | Residual: " << residualNorm
-                  << " | Max error: " << maxError << " | " << (passed ? "PASS" : "FAIL") << '\n';
-        return passed ? 0 : 1;
-    }
-
-    std::cout << "Technology = Sequential\n";
-    std::cout << "Timing scope = CG solve only (single measurement)\n";
-    std::cout << "Comparison baseline = Sequential time for this matrix size\n";
-    std::cout << "Matrix size = " << n << " x " << n << '\n';
-    std::cout << "Iterations = " << iterations << '\n';
-    std::cout << "Converged = " << (converged ? "Yes" : "No") << '\n';
-    std::cout << std::fixed << std::setprecision(6);
-    std::cout << "Time taken = " << elapsed.count() << " ms\n";
-
-    const std::size_t valuesToPrint = std::min(n, std::size_t{ 5 });
-    for (std::size_t i = 0; i < valuesToPrint; ++i) {
-        std::cout << "x" << i + 1 << " = " << x[i] << '\n';
-    }
-
-    std::cout << std::scientific;
-    std::cout << "Residual norm = " << residualNorm << '\n';
-    std::cout << "Maximum solution error = " << maxError << '\n';
-
-    return converged ? 0 : 1;
-}
 
 int main(int argc, char** argv) {
-    const std::string_view option = argc > 1 ? argv[1] : "--suite";
-    int first = 1;
-    int last = datasetCount;
-    if (argc == 3 && option == "--dataset" && parseDatasetId(argv[2], first)) {
-        last = first;
-    } else if (argc != 1 && (argc != 2 || option != "--suite")) {
-        std::cerr << "Usage: Sequential [--suite | --dataset 1..100]\n";
+    int rank = 0;
+    try {
+        if (argc < 2 || argc > 3) throw std::runtime_error("Usage: program input.cgr [configuration]");
+        Matrix a;
+        if (rank == 0) a = load(argv[1]);
+        int n = static_cast<int>(a.rhs.size());
+        Vector x(n);
+        const auto start = std::chrono::steady_clock::now();
+        const int iterations = cg(a.rhs, x, [&](const Vector& p, Vector& out) { multiply(a, p, out); }, dot);
+        const double elapsed = std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - start).count();
+        int exit_code = 0;
+        if (rank == 0) {
+            Vector ax(n);
+            multiply(a, x, ax);
+            for (int i = 0; i < n; ++i) ax[i] -= a.rhs[i];
+            const double b_norm = std::sqrt(dot(a.rhs, a.rhs));
+            const double residual = std::sqrt(dot(ax, ax)) / (b_norm == 0 ? 1 : b_norm);
+            const bool passed = std::isfinite(residual) && residual <= 1e-8;
+            std::cout << std::setprecision(12) << "{\"n\":" << n << ",\"nnz\":" << a.values.size()
+                      << ",\"solve_ms\":" << elapsed << ",\"iterations\":" << iterations
+                      << ",\"relative_residual\":";
+            if (std::isfinite(residual)) std::cout << residual;
+            else std::cout << "null";
+            std::cout << ",\"passed\":" << (passed ? "true" : "false") << "}\n";
+            exit_code = passed ? 0 : 2;
+        }
+        return exit_code;
+    } catch (const std::exception& error) {
+        std::cerr << "Rank " << rank << ": " << error.what() << '\n';
         return 1;
     }
-
-    std::cout << "Sequential Conjugate Gradient (solve only)\n";
-    int status = 0;
-    for (int id = first; id <= last; ++id) {
-        status |= runSequential(matrixSizeFor(id), id);
-    }
-    return status;
 }
